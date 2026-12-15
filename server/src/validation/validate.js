@@ -1,19 +1,12 @@
-import sanitizeHtml from "sanitize-html";
-
-// sanitize-html escapes a bare "&" and ">" while serializing its output, even with
-// allowedTags: []. Real text came back mangled: "Discipline & Mind" became
-// "Discipline &amp; Mind", and the note "nq 9->18" became "nq 9-&gt;18". No option
-// turns that off (parser.decodeEntities does not affect it), and parking the
-// characters behind sentinels before the call breaks tag parsing instead: a
-// parked ">" makes the rest of the string one bogus tag and sanitize-html drops
-// all of it.
+// Strip HTML tags without pulling in sanitize-html: its current dependency
+// htmlparser2 ships ESM-only, which crashes Node with ERR_REQUIRE_ESM when
+// sanitize-html require()s it. Nothing here is ever rendered as HTML (React
+// escapes every text node and there is no dangerouslySetInnerHTML), so a
+// focused tag strip + single-pass entity decode is all that is needed.
 //
-// So let the sanitizer strip tags, then decode exactly what it introduced. The
-// decode is a single pass, so text genuinely typed as an entity round-trips
-// instead of collapsing: "&amp;amp;" comes back as "&amp;", not "&".
-//
-// Nothing here is ever rendered as HTML (React escapes every text node and there
-// is no dangerouslySetInnerHTML), so the escaping was pure data loss.
+// Bare "&" and ">" are preserved (real text like "Discipline & Mind" and
+// "nq 9->18" must not be mangled), and decoding runs once so "&amp;amp;"
+// comes back as "&amp;", not "&".
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0" };
 const decodeEntities = (s) =>
   s.replace(/&(#[xX]?[0-9a-f]+|[a-z][a-z0-9]*);/gi, (match, body) => {
@@ -29,8 +22,13 @@ const decodeEntities = (s) =>
     return String.fromCodePoint(code);
   });
 
-const strip = (value) =>
-  decodeEntities(sanitizeHtml(value, { allowedTags: [], allowedAttributes: {} }));
+const strip = (value) => {
+  const withoutDangerous = value
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "");
+  const withoutTags = withoutDangerous.replace(/<\/?[a-zA-Z][^>]*>/g, "");
+  return decodeEntities(withoutTags);
+};
 
 export function cleanText(value, maxLen = 100) {
   if (typeof value !== "string") return "";
