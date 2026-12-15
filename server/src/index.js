@@ -125,6 +125,12 @@ app.use((err, req, res, next) => {
   res.status(status).json(body);
 });
 
-app.listen(PORT, () => {
-  console.log(`Paceline API listening on http://localhost:${PORT}`);
-});
+// Vercel's serverless runtime imports the Express app directly, so only bind
+// a port when the file is run as a standalone Node process.
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`Paceline API listening on http://localhost:${PORT}`);
+  });
+}
+
+export default app;
