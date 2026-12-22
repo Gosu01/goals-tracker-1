@@ -104,7 +104,9 @@ const resultDiffers = (existing, next, categoryId, sortOrder) =>
  * throws to the caller. Returns true when something was written.
  */
 export async function syncChallengeStructure(userId) {
+  let stage = "start";
   try {
+    stage = "load-actor";
     const actor = await prisma.user.findUnique({ where: { id: userId }, select: structureSelect });
     if (!actor) return false;
     const actorCh = normalizeChallenge(actor.settings);
@@ -115,11 +117,14 @@ export async function syncChallengeStructure(userId) {
     const endDate = addDays(act.startDate, cleanDays(act.days) - 1);
     if (today > endDate) return false;
 
+    stage = "load-partner";
     const partner = await prisma.user.findUnique({ where: { id: act.partnerId }, select: structureSelect });
     if (!partner) return false;
     const partnerCh = normalizeChallenge(partner.settings);
     const partnerAct = partnerCh.active;
     if (!partnerAct || partnerAct.id !== act.id) return false;
+
+    stage = "plan";
 
     const actorCats = actor.categories || [];
     const partnerCats = partner.categories || [];
@@ -352,6 +357,7 @@ export async function syncChallengeStructure(userId) {
 
     const nextRev = Math.max(Number(act.setupRev) || 0, Number(partnerAct.setupRev) || 0) + 1;
 
+    stage = "transaction";
     await prisma.$transaction([
       ...catCreateOps,
       ...catUpdateOps,
@@ -381,9 +387,12 @@ export async function syncChallengeStructure(userId) {
       }),
     ]);
     return true;
-  } catch {
-    // Best effort: a failed sync must never fail the user's own write.
-    return false;
+  } catch (err) {
+    // TEMP DIAGNOSTIC: surface the swallowed error to the client.
+    console.error("[challengeSync]", stage, err);
+    const e = new Error(`SYNCERR[${stage}]: ${err && err.message ? err.message : String(err)} | meta=${JSON.stringify(err && err.meta ? err.meta : null)} | code=${err && err.code}`);
+    e.status = 400;
+    throw e;
   }
 }
 
