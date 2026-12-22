@@ -17,6 +17,7 @@ import Pomodoro from "./components/Pomodoro";
 import MonthEndAnalysis from "./components/MonthEndAnalysis";
 import PrintReport from "./components/PrintReport";
 import Leaderboard from "./components/Leaderboard";
+import Challenge from "./components/Challenge";
 import PlanPage from "./components/PlanPage";
 import Landing from "./pages/Landing";
 import Legal from "./pages/Legal";
@@ -190,6 +191,7 @@ function Dashboard() {
   const [showAnalysis, setShowAnalysis] = useState(false);
   const [showPrint, setShowPrint] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
+  const [showChallenge, setShowChallenge] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showTour, setShowTour] = useState(false);
   const [view, setView] = useState("dashboard");
@@ -244,9 +246,11 @@ function Dashboard() {
         view={view}
         onSetView={setView}
         onOpenLeaderboard={() => setShowLeaderboard(true)}
+        onOpenChallenge={() => setShowChallenge(true)}
         onOpenSettings={() => setShowSettings(true)}
       />
       {showLeaderboard && <Leaderboard onClose={() => setShowLeaderboard(false)} />}
+      {showChallenge && <Challenge onClose={() => setShowChallenge(false)} />}
       <SettingsPanel
         open={showSettings}
         onClose={() => setShowSettings(false)}

@@ -9,7 +9,7 @@ router.use(requireAuth);
 // A "User" default name is the schema default, so without a fallback every new
 // account would show up in the board as an identical "User". Fall back to the
 // local part of the email (never the domain) so rows stay distinguishable.
-function displayName(name, email) {
+export function displayName(name, email) {
   const clean = (name || "").trim();
   const source = clean && clean.toLowerCase() !== "user" ? clean : (email || "").split("@")[0].trim();
   if (!source) return "Anonymous";

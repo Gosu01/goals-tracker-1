@@ -68,7 +68,10 @@ function pickPrefs(input) {
 
 function settingsBag(settings) {
   const bag = settings && typeof settings === "object" && !Array.isArray(settings) ? settings : {};
+  // Keep unknown keys (e.g. `challenge`) intact: this bag is written back on
+  // every settings PATCH, so dropping them would silently erase feature state.
   return {
+    ...bag,
     activity: Array.isArray(bag.activity) ? bag.activity : [],
     prefs: bag.prefs && typeof bag.prefs === "object" ? bag.prefs : {},
   };
@@ -331,6 +334,7 @@ router.patch("/settings", requireAuth, async (req, res, next) => {
 
     const current = settingsBag(user.settings);
     const nextBag = {
+      ...current,
       activity: current.activity,
       prefs: current.prefs,
     };

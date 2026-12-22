@@ -4,7 +4,7 @@ import Avatar from "./Avatar";
 import { IconCheck, IconPencil } from "./Icons";
 import MonthPicker from "./MonthPicker";
 
-export default function Nav({ view = "dashboard", onSetView, onOpenLeaderboard, onOpenSettings }) {
+export default function Nav({ view = "dashboard", onSetView, onOpenLeaderboard, onOpenChallenge, onOpenSettings }) {
   const isGuest = useGoalsStore((s) => s.isGuest);
   const openAuth = useGoalsStore((s) => s.openAuth);
   const editMode = useGoalsStore((s) => s.editMode);
@@ -90,6 +90,22 @@ export default function Nav({ view = "dashboard", onSetView, onOpenLeaderboard, 
                 </svg>
               </span>
               <span className="nav-btn-label">Leaderboard</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenChallenge?.()}
+              className="nav-btn nav-btn-deck nav-btn-wide"
+              title="30-day challenge - head-to-head with a partner"
+              aria-haspopup="dialog"
+              style={pill(false)}
+            >
+              <span className="nav-btn-icon">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z" />
+                  <path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3" />
+                </svg>
+              </span>
+              <span className="nav-btn-label">Challenge</span>
             </button>
             <button
               type="button"

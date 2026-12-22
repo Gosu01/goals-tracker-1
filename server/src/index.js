@@ -21,6 +21,7 @@ import planRoutes from "./routes/plan.js";
 import notesRoutes from "./routes/notes.js";
 import pomodoroRoutes from "./routes/pomodoro.js";
 import leaderboardRoutes from "./routes/leaderboard.js";
+import challengeRoutes from "./routes/challenges.js";
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -86,6 +87,7 @@ app.use("/api/plan", planRoutes);
 app.use("/api/notes", notesRoutes);
 app.use("/api/pomodoro", pomodoroRoutes);
 app.use("/api/leaderboard", leaderboardRoutes);
+app.use("/api/challenges", challengeRoutes);
 
 app.get("/api/health", (_req, res) => res.json({ ok: true, features: ["challenges"] }));
 
