@@ -790,7 +790,7 @@ export const useGoalsStore = create(
       // Pull this account's data down from the server and make it the live
       // state. The server is the source of truth once a session is server-backed;
       // the local profile slot is only a cache for offline/guest use.
-      adoptServerSession: async (accessToken, user, initialDashboard = null) => {
+      adoptServerSession: async (accessToken, user, initialDashboard = null, initialProgress = null) => {
         setAccessToken(accessToken);
         // A queued snapshot from the previous identity must not be sent under
         // this account's token.
@@ -802,7 +802,11 @@ export const useGoalsStore = create(
 
         const [dashboard, progress] = await Promise.all([
           initialDashboard ? Promise.resolve(initialDashboard) : api.dashboard(),
-          api.progress({}).catch(() => ({ logs: [] })),
+          // Login/refresh already return the logs; only older callers fall back
+          // to the separate /progress request.
+          initialProgress
+            ? Promise.resolve({ logs: initialProgress })
+            : api.progress({}).catch(() => ({ logs: [] })),
         ]);
         // The server is the source of truth for history. Reusing whatever was
         // cached in the browser is what let a new account draw a chart built
@@ -886,8 +890,8 @@ export const useGoalsStore = create(
           throw new Error("Password must be at least 4 characters");
         }
         try {
-          const { accessToken, user, refreshToken, dashboard } = await api.register({ email, password, name });
-          await get().adoptServerSession(accessToken, user, dashboard);
+          const { accessToken, user, refreshToken, dashboard, progressLogs } = await api.register({ email, password, name });
+          await get().adoptServerSession(accessToken, user, dashboard, progressLogs);
           saveRefreshToken(refreshToken);
           // A brand-new account starts onboarding at step one, and it resumes
           // from wherever it was left if the tab is closed midway.
@@ -933,8 +937,8 @@ export const useGoalsStore = create(
           throw new Error("Enter your email and password");
         }
         try {
-          const { accessToken, user, refreshToken, dashboard } = await api.login({ email, password });
-          await get().adoptServerSession(accessToken, user, dashboard);
+          const { accessToken, user, refreshToken, dashboard, progressLogs } = await api.login({ email, password });
+          await get().adoptServerSession(accessToken, user, dashboard, progressLogs);
           saveRefreshToken(refreshToken);
           return;
         } catch (err) {
@@ -988,8 +992,8 @@ export const useGoalsStore = create(
       // bounce the user back to the auth screen.
       resumeServerSession: async () => {
         try {
-          const { accessToken, user, refreshToken, dashboard } = await api.refresh(readRefreshToken());
-          await get().adoptServerSession(accessToken, user, dashboard);
+          const { accessToken, user, refreshToken, dashboard, progressLogs } = await api.refresh(readRefreshToken());
+          await get().adoptServerSession(accessToken, user, dashboard, progressLogs);
           saveRefreshToken(refreshToken);
           return true;
         } catch {
@@ -1028,6 +1032,7 @@ export const useGoalsStore = create(
             user,
             refreshToken,
             dashboard: refreshedDashboard,
+            progressLogs: refreshedLogs,
           } = await api.refresh(readRefreshToken());
           setAccessToken(accessToken);
           saveRefreshToken(refreshToken);
@@ -1048,11 +1053,13 @@ export const useGoalsStore = create(
               new Promise((resolve) => setTimeout(resolve, 5000)),
             ]);
           }
-          // /auth/refresh already returns the dashboard built from the token's
-          // user+categories; only refetch it when the queue may have changed it.
+          // /auth/refresh already returns the dashboard and logs built from the
+          // token's user; only refetch them when the queue may have changed them.
           const [dashboard, progress] = await Promise.all([
             hadQueue || !refreshedDashboard ? api.dashboard() : Promise.resolve(refreshedDashboard),
-            api.progress({}).catch(() => ({ logs: [] })),
+            hadQueue || !refreshedLogs
+              ? api.progress({}).catch(() => ({ logs: [] }))
+              : Promise.resolve({ logs: refreshedLogs }),
           ]);
           const logs = (progress?.logs || []).map((l) => ({
             id: l.id,

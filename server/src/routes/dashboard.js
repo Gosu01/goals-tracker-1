@@ -25,7 +25,19 @@ async function loadDashboardForDate(userId, date, monthOffset = 0) {
  * region, so GET /dashboard and the auth responses use this instead of
  * separate user + category queries.
  */
-export async function loadDashboardForUser(userId, date = new Date()) {
+export async function loadDashboardForUser(userId, date = new Date(), monthOffset = null) {
+  if (monthOffset != null) {
+    const categories = await prisma.category.findMany({
+      where: { userId },
+      orderBy: { sortOrder: "asc" },
+      include: {
+        actions: { orderBy: { sortOrder: "asc" } },
+        results: { orderBy: { sortOrder: "asc" } },
+        rewards: true,
+      },
+    });
+    return calculateDashboardState(categories, date, monthOffset);
+  }
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: {

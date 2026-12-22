@@ -54,6 +54,9 @@ export async function rotateRefreshToken(oldToken) {
               rewards: true,
             },
           },
+          // Same idea for the chart history: the client used to call
+          // /progress right after login, adding a whole extra round-trip.
+          progressLogs: { orderBy: { date: "asc" } },
         },
       },
     },
@@ -68,7 +71,12 @@ export async function rotateRefreshToken(oldToken) {
     prisma.refreshToken.delete({ where: { id: found.id } }),
     issueRefreshToken(found.userId),
   ]);
-  return { user: found.user, categories: found.user.categories, ...next };
+  return {
+    user: found.user,
+    categories: found.user.categories,
+    progressLogs: found.user.progressLogs,
+    ...next,
+  };
 }
 
 // The site is served from a different host than the API (github.io vs the

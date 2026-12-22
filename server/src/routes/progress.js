@@ -5,6 +5,13 @@ import { requireAuth } from "../middleware/auth.js";
 const router = Router();
 router.use(requireAuth);
 
+export async function loadProgressLogs(userId) {
+  return prisma.progressLog.findMany({
+    where: { userId },
+    orderBy: { date: "asc" },
+  });
+}
+
 router.get("/", async (req, res, next) => {
   try {
     const month = parseInt(req.query.month, 10);

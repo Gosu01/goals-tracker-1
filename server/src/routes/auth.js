@@ -14,6 +14,7 @@ import { requireAuth } from "../middleware/auth.js";
 import { seedUserCategories } from "../seed/defaultCategories.js";
 import { calculateDashboardState } from "../lib/calc.js";
 import { loadDashboardForUser } from "./dashboard.js";
+import { loadProgressLogs } from "./progress.js";
 import { isConfigured as mailConfigured, sendPasswordReset } from "../lib/mailer.js";
 import { BRAND } from "../lib/brand.js";
 import {
@@ -104,6 +105,7 @@ router.post("/register", async (req, res, next) => {
       refreshToken,
       user: serializeUser(user),
       dashboard,
+      progressLogs: [],
       isGuest: false,
     });
   } catch (err) {
@@ -122,9 +124,12 @@ router.post("/login", async (req, res, next) => {
     if (!ok) throw createHttpError(401, "Invalid credentials");
 
     const accessToken = signAccessToken(user);
-    const [{ token: refreshToken, expiresAt }, dashboard] = await Promise.all([
+    // Everything the client needs to paint the signed-in dashboard in one
+    // round-trip: refresh token, dashboard, and chart history in parallel.
+    const [{ token: refreshToken, expiresAt }, dashboard, progressLogs] = await Promise.all([
       issueRefreshToken(user.id),
-      loadDashboardForUser(user.id),
+      loadDashboardForUser(user.id, new Date(), user.monthOffset || 0),
+      loadProgressLogs(user.id),
     ]);
     setRefreshCookie(res, refreshToken, expiresAt);
 
@@ -133,6 +138,7 @@ router.post("/login", async (req, res, next) => {
       refreshToken,
       user: serializeUser(user),
       dashboard,
+      progressLogs,
       isGuest: false,
     });
   } catch (err) {
@@ -149,11 +155,11 @@ router.post("/refresh", async (req, res, next) => {
     const rotated = await rotateRefreshToken(oldToken);
     if (!rotated) throw createHttpError(401, "Invalid or expired refresh token");
 
-    const { user, token, expiresAt, categories } = rotated;
+    const { user, token, expiresAt, categories, progressLogs } = rotated;
     setRefreshCookie(res, token, expiresAt);
     const accessToken = signAccessToken(user);
-    // rotateRefreshToken already fetched the categories with the token, so the
-    // refresh response needs no extra dashboard query.
+    // rotateRefreshToken already fetched the categories and progress logs with
+    // the token, so the refresh response needs no extra dashboard query.
     const dashboard = calculateDashboardState(categories || [], new Date(), user.monthOffset || 0);
 
     return res.json({
@@ -161,6 +167,7 @@ router.post("/refresh", async (req, res, next) => {
       refreshToken: token,
       user: serializeUser(user),
       dashboard,
+      progressLogs: progressLogs || [],
       isGuest: false,
     });
   } catch (err) {

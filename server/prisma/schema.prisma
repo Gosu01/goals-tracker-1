@@ -4,8 +4,13 @@ datasource db {
 }
 
 generator client {
-  provider      = "prisma-client-js"
-  binaryTargets = ["native", "rhel-openssl-3.0.x", "debian-openssl-3.0.x"]
+  provider        = "prisma-client-js"
+  // Nested includes (user -> categories -> actions/results/rewards) otherwise
+  // run as one SQL query per relation. From the Vercel function region each
+  // round-trip to the DB costs ~0.5s, so relationJoins collapses them into a
+  // single query and cuts login/dashboard latency.
+  previewFeatures = ["relationJoins"]
+  binaryTargets   = ["native", "rhel-openssl-3.0.x", "debian-openssl-3.0.x"]
 }
 
 model User {
