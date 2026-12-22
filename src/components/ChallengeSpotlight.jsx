@@ -3,6 +3,7 @@ import { api } from "../lib/api";
 import { useGoalsStore } from "../store/useGoalsStore";
 import { IconFlame } from "./Icons";
 import ChallengeCategories from "./ChallengeCategories";
+import { readChallengeCache, writeChallengeCache } from "../lib/challengeCache";
 
 // Dashboard card for the challenge. When there is no challenge yet it is the
 // visible "Start a challenge with a friend" call to action; when a challenge is
@@ -67,84 +68,144 @@ function TrophyIcon({ size = 20 }) {
   );
 }
 
-export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
+export default function ChallengeSpotlight({ onOpen, refreshKey = 0, paused = false }) {
   const user = useGoalsStore((s) => s.user);
   const isGuest = useGoalsStore((s) => s.isGuest);
   const openAuth = useGoalsStore((s) => s.openAuth);
   const signedIn = !!user && !isGuest;
-  const [serverData, setServerData] = useState(null);
-  const data = signedIn ? serverData : null;
-  const seenRef = useRef({ id: null, rev: null });
+  const identity = signedIn ? user?.email || null : null;
+  const [data, setData] = useState(() => readChallengeCache(identity));
+  const seenRef = useRef({ id: null, rev: null, initialized: false });
+  const dataRef = useRef(data);
+  const pausedRef = useRef(paused);
+  const inFlightRef = useRef(false);
+  const queuedRef = useRef(false);
+  const rescheduleRef = useRef(null);
+  const loadRef = useRef(null);
 
   // Same rev-triggered dashboard refresh as the challenge modal: when the
   // partner edits the shared task structure, pull the fresh setup into the
-  // live store once per revision.
+  // live store once per revision. The first snapshot after login is already
+  // reflected in the dashboard, so only later id/rev changes trigger a refresh.
   const noteServerData = useCallback((d) => {
     const actData = d?.active;
     const prev = seenRef.current;
     if (!actData) {
-      seenRef.current = { id: null, rev: null };
+      seenRef.current = { id: null, rev: null, initialized: true };
       return;
     }
     const rev = Number(actData.setupRev) || 0;
-    if (prev.id === actData.id && prev.rev != null && prev.rev !== rev) {
+    if (!prev.initialized) {
+      seenRef.current = { id: actData.id, rev, initialized: true };
+      return;
+    }
+    const changed = prev.id !== actData.id || (prev.rev != null && prev.rev !== rev);
+    if (changed) {
       Promise.resolve(useGoalsStore.getState().refreshFromServer?.())
         .then((ok) => {
-          if (ok) seenRef.current = { id: actData.id, rev };
+          if (ok) seenRef.current = { id: actData.id, rev, initialized: true };
         })
         .catch(() => {});
       return;
     }
-    seenRef.current = { id: actData.id, rev };
+    seenRef.current = { id: actData.id, rev, initialized: true };
   }, []);
 
   const load = useCallback(async () => {
+    // One request at a time; a refresh asked for mid-flight runs right after.
+    if (inFlightRef.current) {
+      queuedRef.current = true;
+      return;
+    }
+    inFlightRef.current = true;
     try {
       const d = await api.challenge();
-      setServerData(d);
+      dataRef.current = d;
+      setData(d);
+      writeChallengeCache(identity, d);
       noteServerData(d);
     } catch {
       // Keep the last good state; the modal surfaces any error in detail.
+    } finally {
+      inFlightRef.current = false;
+      rescheduleRef.current?.();
+      if (queuedRef.current) {
+        queuedRef.current = false;
+        setTimeout(() => loadRef.current?.(), 0);
+      }
     }
-  }, [noteServerData]);
+  }, [noteServerData, identity]);
+
+  useEffect(() => {
+    pausedRef.current = paused;
+  }, [paused]);
+
+  useEffect(() => {
+    loadRef.current = load;
+  }, [load]);
+
+  useEffect(() => {
+    seenRef.current = { id: null, rev: null, initialized: false };
+    const cached = readChallengeCache(identity);
+    dataRef.current = cached;
+    const t = setTimeout(() => setData(cached), 0);
+    return () => clearTimeout(t);
+  }, [identity]);
 
   useEffect(() => {
     if (!signedIn) return undefined;
     let cancelled = false;
-    let idleId = null;
-    let idleTimer = null;
+    let pollTimer = null;
+
+    // Pending invites refresh often so an accept shows up quickly; an active
+    // challenge polls slower; no challenge at all polls slowest. Polling is
+    // skipped while the tab is hidden or the challenge modal is open (the
+    // modal runs its own poll).
+    const schedule = () => {
+      if (cancelled) return;
+      if (pollTimer) clearTimeout(pollTimer);
+      const d = dataRef.current;
+      const delay = d?.incoming || d?.outgoing ? 8000 : d?.active ? 25000 : 60000;
+      pollTimer = setTimeout(async () => {
+        if (cancelled) return;
+        if (!document.hidden && !pausedRef.current) await load();
+        schedule();
+      }, delay);
+    };
+    rescheduleRef.current = schedule;
 
     const run = () => {
-      if (cancelled || document.hidden) return;
+      if (cancelled || document.hidden || pausedRef.current) return;
       load();
     };
 
-    // Defer the first fetch until the browser is idle so the login paint and
-    // first clicks are not competing with a background request.
-    if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
-      idleId = window.requestIdleCallback(run, { timeout: 1500 });
-    } else {
-      idleTimer = setTimeout(run, 500);
-    }
-
-    // Poll only while the tab is visible; a hidden tab fires nothing.
-    const timer = setInterval(() => {
-      if (!document.hidden) load();
-    }, 30000);
+    // Fetch right away (the cached snapshot, if any, is already painted) so
+    // the card is never blank for seconds after a refresh.
+    run();
+    schedule();
 
     const onVisibility = () => {
-      if (!document.hidden) load();
+      if (!document.hidden && !pausedRef.current) load();
     };
     document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
       cancelled = true;
-      if (idleId != null && typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idleId);
-      if (idleTimer) clearTimeout(idleTimer);
-      clearInterval(timer);
+      rescheduleRef.current = null;
+      if (pollTimer) clearTimeout(pollTimer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [signedIn, load, refreshKey]);
+  }, [signedIn, load]);
+
+  // A challenge action in the modal bumps refreshKey: refresh right away
+  // instead of waiting for the next poll.
+  const lastKeyRef = useRef(refreshKey);
+  useEffect(() => {
+    if (!signedIn) return;
+    if (lastKeyRef.current === refreshKey) return;
+    lastKeyRef.current = refreshKey;
+    load();
+  }, [signedIn, refreshKey, load]);
 
   const active = data?.active || null;
   const incoming = data?.incoming || null;

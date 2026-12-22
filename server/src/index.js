@@ -43,6 +43,9 @@ app.use(
       return callback(new Error(`Origin not allowed: ${origin}`));
     },
     credentials: true,
+    // Cache the CORS preflight: without maxAge every request paid an extra
+    // OPTIONS round-trip before the real one.
+    maxAge: 86400,
   })
 );
 app.use(express.json());

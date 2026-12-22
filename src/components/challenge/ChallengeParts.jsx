@@ -349,13 +349,35 @@ export function PenaltyList({ tiers, you, partner, lagGap = 25, onAction, busy =
   );
 }
 
-export function HistoryList({ history }) {
+export function HistoryList({ history, onClear, busy }) {
+  const [confirm, setConfirm] = useState(false);
   if (!Array.isArray(history) || history.length === 0) return null;
+  const clear = () => {
+    if (!confirm) {
+      setConfirm(true);
+      return;
+    }
+    setConfirm(false);
+    onClear?.();
+  };
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="text-sm font-bold" style={{ color: "var(--color-heading)" }}>
-        Past challenges
-      </h3>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-bold" style={{ color: "var(--color-heading)" }}>
+          Past challenges
+        </h3>
+        {onClear && (
+          <button
+            type="button"
+            onClick={clear}
+            disabled={busy}
+            className="nav-btn nav-btn-deck shrink-0"
+            style={{ ...ghostBtn, opacity: busy ? 0.6 : 1 }}
+          >
+            {confirm ? "Tap again to clear" : "Clear history"}
+          </button>
+        )}
+      </div>
       <ul className="flex flex-col gap-1.5">
         {history.map((h) => {
           const tone = h.result === "won" ? "accent" : h.result === "lost" ? "warn" : "neutral";

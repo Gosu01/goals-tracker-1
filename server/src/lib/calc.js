@@ -176,7 +176,7 @@ function checkRewardUnlock(reward, state) {
  * @param {Date} date
  * @param {number} monthOffset
  */
-export function calculateDashboardState(categories, date = new Date(), monthOffset = 0) {
+export function calculateDashboardState(categories, date = new Date(), monthOffset = 0, challenge = null) {
   const targetDate = new Date(date);
   targetDate.setMonth(targetDate.getMonth() + monthOffset);
 
@@ -184,8 +184,18 @@ export function calculateDashboardState(categories, date = new Date(), monthOffs
   const dayOfMonth = targetDate.getDate();
   const daysLeft = daysInMonth - dayOfMonth;
 
+  // A live challenge window only applies to the live month's "today" view;
+  // history months, offset views and archived snapshots stay calendar-based.
+  const utcDayKey = (d) => new Date(d).toISOString().slice(0, 10);
+  const appliedChallenge =
+    challenge && monthOffset === 0 && utcDayKey(targetDate) === utcDayKey(new Date())
+      ? challenge
+      : null;
+  const chartDays = appliedChallenge ? appliedChallenge.days : daysInMonth;
+  const chartDay = appliedChallenge ? appliedChallenge.day : dayOfMonth;
+
   const qualityPercent = Math.round(calculateOverallQuality(categories));
-  const expectedPercent = getExpectedPercent(targetDate);
+  const expectedPercent = appliedChallenge ? appliedChallenge.expected : getExpectedPercent(targetDate);
   const status = getStatus(qualityPercent, expectedPercent);
   const statusCol = statusColor(qualityPercent, expectedPercent);
 
@@ -196,26 +206,27 @@ export function calculateDashboardState(categories, date = new Date(), monthOffs
 
   // Cumulative (actual) chart data: flat near zero, ticks up toward qualityPercent.
   const cumulative = [];
-  for (let d = 1; d <= dayOfMonth; d++) {
-    const ratio = d / daysInMonth;
+  for (let d = 1; d <= chartDay; d++) {
+    const ratio = d / chartDays;
     const value = Math.round(ratio * qualityPercent * 10) / 10;
     cumulative.push({
       day: d,
       value,
-      color: statusColor(value, (d / daysInMonth) * 100),
+      color: statusColor(value, (d / chartDays) * 100),
     });
   }
 
-  // Should-Be: straight diagonal pace line for the whole month.
+  // Should-Be: straight diagonal pace line for the whole window.
   const shouldBe = [];
-  for (let d = 1; d <= daysInMonth; d++) {
-    shouldBe.push({ day: d, value: Math.round((d / daysInMonth) * 100 * 10) / 10 });
+  for (let d = 1; d <= chartDays; d++) {
+    shouldBe.push({ day: d, value: Math.round((d / chartDays) * 100 * 10) / 10 });
   }
 
   // Goals markers on the should-be line at tick days.
-  const goals = [5, 10, 15, 20, 25, 30]
-    .filter((d) => d <= daysInMonth)
-    .map((d) => ({ day: d, value: Math.round((d / daysInMonth) * 100 * 10) / 10 }));
+  const goals = [];
+  for (let d = 5; d <= chartDays; d += 5) {
+    goals.push({ day: d, value: Math.round((d / chartDays) * 100 * 10) / 10 });
+  }
 
   const catOut = (categories || []).map((cat) => {
     const percent = cat.isRewards ? 0 : Math.round(calculateCategoryPercent(cat));
@@ -296,18 +307,23 @@ export function calculateDashboardState(categories, date = new Date(), monthOffs
       qualityPercent,
       investAmount,
       investTarget: investTargetSafe,
-      daysLeft,
+      daysLeft: appliedChallenge ? appliedChallenge.daysLeft : daysLeft,
       status,
       statusColor: statusCol,
       expectedPercent: Math.round(expectedPercent * 10) / 10,
       actualPercent: qualityPercent,
-      daysProgress: `${dayOfMonth}/${daysInMonth}`,
+      daysProgress: appliedChallenge
+        ? `${appliedChallenge.day}/${appliedChallenge.days}`
+        : `${dayOfMonth}/${daysInMonth}`,
+      challenge: appliedChallenge || null,
     },
     overallProgress: {
       monthPercent: Math.round(expectedPercent),
       actualPercent: qualityPercent,
       expectedPercent: Math.round(expectedPercent),
-      daysFraction: `${dayOfMonth}/${daysInMonth}`,
+      daysFraction: appliedChallenge
+        ? `${appliedChallenge.day}/${appliedChallenge.days}`
+        : `${dayOfMonth}/${daysInMonth}`,
     },
     chartData: {
       shouldBe,

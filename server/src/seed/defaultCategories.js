@@ -1,4 +1,4 @@
-// Default 9 categories seeded for every new user (mirrors prompt §13).
+// Default 8 categories seeded for every new user (mirrors prompt §13).
 
 // Finance "money earned" target drives the auto-generated revenue reward tiers.
 const FINANCE_INCOME_TARGET = 1000;
@@ -100,18 +100,6 @@ export const DEFAULT_CATEGORIES = [
       { label: "New clients / opportunities won", current: 1, target: 3, unit: "" },
       { label: "Business revenue", current: 90, target: 500, unit: "$" },
     ],
-    rewards: [],
-  },
-  {
-    name: "Faith & Religion",
-    dotColor: "turquoise",
-    actions: [
-      { label: "Days with all prayers on time", weight: 40, current: 0, target: 31, unit: "" },
-      { label: "Quran / scripture pages", weight: 30, current: 0, target: 100, unit: "" },
-      { label: "Charity given", weight: 20, current: 0, target: 100, unit: "$" },
-      { label: "Voluntary fasts", weight: 10, current: 0, target: 5, unit: "" },
-    ],
-    results: [],
     rewards: [],
   },
   {

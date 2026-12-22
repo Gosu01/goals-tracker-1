@@ -9,18 +9,15 @@ import ProgressBar from "./components/ProgressBar";
 import ProgressChart from "./components/ProgressChart";
 import CategoryCard from "./components/CategoryCard";
 import Footer from "./components/Footer";
-import AuthScreen from "./components/AuthScreen";
 import AddCategoryButton from "./components/AddCategoryButton";
-import CheckIn from "./components/CheckIn";
 import ChallengeSpotlight from "./components/ChallengeSpotlight";
-import Landing from "./pages/Landing";
-import Legal from "./pages/Legal";
-import ResetPassword from "./components/ResetPassword";
 import { DialogHost } from "./components/GoalDialogs";
 import { Toaster } from "./components/ui";
 
-// Heavy screens and overlays load on demand so the first dashboard paint only
-// ships what the dashboard actually draws.
+// Secondary screens and modals are split out of the initial bundle so the
+// dashboard paints sooner; each chunk is fetched the first time it is shown.
+const AuthScreen = lazy(() => import("./components/AuthScreen"));
+const CheckIn = lazy(() => import("./components/CheckIn"));
 const Notes = lazy(() => import("./components/Notes"));
 const Pomodoro = lazy(() => import("./components/Pomodoro"));
 const MonthEndAnalysis = lazy(() => import("./components/MonthEndAnalysis"));
@@ -28,6 +25,9 @@ const PrintReport = lazy(() => import("./components/PrintReport"));
 const Leaderboard = lazy(() => import("./components/Leaderboard"));
 const Challenge = lazy(() => import("./components/Challenge"));
 const PlanPage = lazy(() => import("./components/PlanPage"));
+const Landing = lazy(() => import("./pages/Landing"));
+const Legal = lazy(() => import("./pages/Legal"));
+const ResetPassword = lazy(() => import("./components/ResetPassword"));
 const Onboarding = lazy(() => import("./components/Onboarding"));
 const HowToTour = lazy(() => import("./components/HowToTour"));
 const SettingsPanel = lazy(() => import("./components/SettingsPanel"));
@@ -141,10 +141,20 @@ export default function App() {
   if (!bootstrapped) return <Loading />;
 
   /* ── Public pages ── */
-  if (pathname === "/" || pathname === "") return <Landing />;
+  if (pathname === "/" || pathname === "") {
+    return (
+      <Suspense fallback={<Loading />}>
+        <Landing />
+      </Suspense>
+    );
+  }
 
   if (pathname.startsWith("/legal/")) {
-    return <Legal id={pathname.split("/")[2]} />;
+    return (
+      <Suspense fallback={<Loading />}>
+        <Legal id={pathname.split("/")[2]} />
+      </Suspense>
+    );
   }
 
   if (pathname === "/login" || pathname === "/signup") {
@@ -152,31 +162,45 @@ export default function App() {
       return <Dashboard />;
     }
     return (
-      <AuthScreen
-        mode={pathname === "/signup" ? "register" : "login"}
-        onModeChange={(next) => go(next === "register" ? "/signup" : "/login")}
-        onForgot={() => go("/forgot")}
-      />
+      <Suspense fallback={<Loading />}>
+        <AuthScreen
+          mode={pathname === "/signup" ? "register" : "login"}
+          onModeChange={(next) => go(next === "register" ? "/signup" : "/login")}
+          onForgot={() => go("/forgot")}
+        />
+      </Suspense>
     );
   }
 
   if (pathname === "/forgot") {
-    return <ResetPassword mode="forgot" onBack={() => go("/login")} />;
+    return (
+      <Suspense fallback={<Loading />}>
+        <ResetPassword mode="forgot" onBack={() => go("/login")} />
+      </Suspense>
+    );
   }
 
   if (pathname === "/reset") {
     return (
-      <ResetPassword
-        mode="reset"
-        token={params.get("token") || ""}
-        onBack={() => go("/login")}
-        onDone={() => go("/login")}
-      />
+      <Suspense fallback={<Loading />}>
+        <ResetPassword
+          mode="reset"
+          token={params.get("token") || ""}
+          onBack={() => go("/login")}
+          onDone={() => go("/login")}
+        />
+      </Suspense>
     );
   }
 
   /* ── The tracker ── */
-  if (!sessionStarted) return <Landing />;
+  if (!sessionStarted) {
+    return (
+      <Suspense fallback={<Loading />}>
+        <Landing />
+      </Suspense>
+    );
+  }
 
   if (onboarding.started && !onboarding.done) {
     return (
@@ -203,7 +227,32 @@ function Dashboard() {
   const [challengeVersion, setChallengeVersion] = useState(0);
   const [showSettings, setShowSettings] = useState(false);
   const [showTour, setShowTour] = useState(false);
+  const [settingsOpened, setSettingsOpened] = useState(false);
+  const [tourOpened, setTourOpened] = useState(false);
   const [view, setView] = useState("dashboard");
+
+  // Keep the settings panel and tour mounted after their first open so the
+  // close animation still plays; their chunks load on first open only.
+  useEffect(() => {
+    if (showSettings) setSettingsOpened(true);
+  }, [showSettings]);
+  useEffect(() => {
+    if (showTour) setTourOpened(true);
+  }, [showTour]);
+
+  // Warm the challenge modal chunk once the dashboard is idle so the first
+  // open never waits on a chunk download.
+  useEffect(() => {
+    const warm = () => {
+      import("./components/Challenge").catch(() => {});
+    };
+    if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(warm, { timeout: 3000 });
+      return () => window.cancelIdleCallback?.(id);
+    }
+    const timer = setTimeout(warm, 1500);
+    return () => clearTimeout(timer);
+  }, []);
 
   const undo = useGoalsStore((s) => s.undo);
   const undoStack = useGoalsStore((s) => s.undoStack);
@@ -258,32 +307,49 @@ function Dashboard() {
         onOpenChallenge={() => setShowChallenge(true)}
         onOpenSettings={() => setShowSettings(true)}
       />
-      <Suspense fallback={null}>
-        {showLeaderboard && <Leaderboard onClose={() => setShowLeaderboard(false)} />}
-        {showChallenge && (
+      {showLeaderboard && (
+        <Suspense fallback={null}>
+          <Leaderboard onClose={() => setShowLeaderboard(false)} />
+        </Suspense>
+      )}
+      {showChallenge && (
+        <Suspense fallback={null}>
           <Challenge
+            onChanged={() => setChallengeVersion((v) => v + 1)}
             onClose={() => {
               setShowChallenge(false);
               setChallengeVersion((v) => v + 1);
             }}
           />
-        )}
-        <SettingsPanel
-          open={showSettings}
-          onClose={() => setShowSettings(false)}
-          onOpenTour={() => setShowTour(true)}
-          onOpenAnalysis={() => setShowAnalysis(true)}
-          onPrint={() => setShowPrint(true)}
-        />
-        <HowToTour
-          open={showTour}
-          onClose={() => {
-            setShowTour(false);
-            setTourSeen(true);
-          }}
-          onDone={() => setTourSeen(true)}
-        />
-        {showPrint && (
+        </Suspense>
+      )}
+      {settingsOpened && (
+        <Suspense fallback={null}>
+          <SettingsPanel
+            open={showSettings}
+            onClose={() => setShowSettings(false)}
+            onOpenTour={() => setShowTour(true)}
+            onOpenAnalysis={() => setShowAnalysis(true)}
+            onPrint={() => setShowPrint(true)}
+          />
+        </Suspense>
+      )}
+      {tourOpened && (
+        <Suspense fallback={null}>
+          <HowToTour
+            open={showTour}
+            onClose={() => {
+              setShowTour(false);
+              setTourSeen(true);
+            }}
+            onDone={() => setTourSeen(true)}
+          />
+        </Suspense>
+      )}
+      <DialogHost />
+      <Toaster />
+      {showPrint && (
+        <Suspense fallback={null}>
           <PrintReport
             cats={categories}
             dashboard={dashboard}
@@ -293,12 +359,10 @@ function Dashboard() {
             isGuest={isGuest}
             onClose={() => setShowPrint(false)}
           />
-        )}
-      </Suspense>
-      <DialogHost />
-      <Toaster />
+        </Suspense>
+      )}
       {view === "plan" ? (
-        <Suspense fallback={null}>
+        <Suspense fallback={<Loading />}>
           <PlanPage categories={categories} onBack={() => setView("dashboard")} />
         </Suspense>
       ) : (
@@ -309,6 +373,7 @@ function Dashboard() {
         <ProgressBar cats={categories} />
         <ChallengeSpotlight
           refreshKey={challengeVersion}
+          paused={showChallenge}
           onOpen={() => setShowChallenge(true)}
         />
         <ProgressChart logs={progressLogs} dashboard={dashboard} />
@@ -366,18 +431,20 @@ function Dashboard() {
 
         <Footer onReset={resetAll} onCopyLastMonth={copyLastMonth} onEmptyMonth={emptyMonth} />
       </div>
-      <CheckIn
-        categories={categories}
-        onIncrement={incrementAction}
-        onDecrement={(catId, idx) => incrementAction(catId, idx, -1)}
-        onResultToggle={(catId, idx, checked) => {
-          const result = categories.find((c) => c.id === catId)?.results?.[idx];
-          if (!result) return;
-          updateResult(catId, idx, "current", checked ? resultDoneValue(result) : resultNotDoneValue(result));
-        }}
-      />
-      <Suspense fallback={null}><Notes /></Suspense>
-      <Suspense fallback={null}><Pomodoro /></Suspense>
+      <Suspense fallback={null}>
+        <CheckIn
+          categories={categories}
+          onIncrement={incrementAction}
+          onDecrement={(catId, idx) => incrementAction(catId, idx, -1)}
+          onResultToggle={(catId, idx, checked) => {
+            const result = categories.find((c) => c.id === catId)?.results?.[idx];
+            if (!result) return;
+            updateResult(catId, idx, "current", checked ? resultDoneValue(result) : resultNotDoneValue(result));
+          }}
+        />
+        <Notes />
+        <Pomodoro />
+      </Suspense>
       </>
       )}
     </main>

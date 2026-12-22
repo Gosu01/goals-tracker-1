@@ -13,6 +13,7 @@ import {
 import { requireAuth } from "../middleware/auth.js";
 import { seedUserCategories } from "../seed/defaultCategories.js";
 import { calculateDashboardState } from "../lib/calc.js";
+import { challengePaceWindow, todayUtcKey } from "../lib/challenge.js";
 import { loadDashboardForUser } from "./dashboard.js";
 import { loadProgressLogs } from "./progress.js";
 import { isConfigured as mailConfigured, sendPasswordReset } from "../lib/mailer.js";
@@ -160,7 +161,9 @@ router.post("/refresh", async (req, res, next) => {
     const accessToken = signAccessToken(user);
     // rotateRefreshToken already fetched the categories and progress logs with
     // the token, so the refresh response needs no extra dashboard query.
-    const dashboard = calculateDashboardState(categories || [], new Date(), user.monthOffset || 0);
+    const monthOffset = user.monthOffset || 0;
+    const challenge = monthOffset === 0 ? challengePaceWindow(user.settings, todayUtcKey()) : null;
+    const dashboard = calculateDashboardState(categories || [], new Date(), monthOffset, challenge);
 
     return res.json({
       accessToken,

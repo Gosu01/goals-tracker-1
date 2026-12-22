@@ -262,7 +262,6 @@ const HEX_TO_DOT = {
 const DEFAULT_CAT_COLORS = {
   finance: "turquoise",
   business: "blue",
-  faith: "purple",
   health: "green",
   learning: "pink",
   social: "orange",

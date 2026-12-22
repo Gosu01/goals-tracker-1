@@ -1,4 +1,11 @@
 export const DAY_PRESETS = [7, 14, 30, 60, 90];
+export const START_MAX_OFFSET = 30;
+export const todayKey = () => new Date().toISOString().slice(0, 10);
+export const addDaysKey = (key, n) => {
+  const d = new Date(`${key}T00:00:00.000Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
 export const clampDays = (value) => {
   const n = Math.round(Number(value));
   if (!Number.isFinite(n)) return 30;

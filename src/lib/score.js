@@ -170,11 +170,58 @@ export function checkRewardUnlock(reward, state) {
   return state.stats.qualityPercent >= threshold;
 }
 
+// ── Live challenge window ──────────────────────────────────────────────
+// Mirrors server/src/lib/challenge.js challengePaceWindow. We keep only the
+// identity + dates from the server and recompute the day/expected pace against
+// the current UTC date, so an open tab rolls across midnight on its own.
+let liveChallengeWindow = null;
+
+export function challengePaceAt(challenge, now = new Date()) {
+  if (!challenge || !challenge.startDate) return null;
+  const startMs = Date.parse(`${challenge.startDate}T00:00:00.000Z`);
+  if (Number.isNaN(startMs)) return null;
+  const rawDays = Number(challenge.days);
+  const days = Number.isFinite(rawDays)
+    ? Math.min(90, Math.max(1, Math.round(rawDays)))
+    : 30;
+  const DAY = 86400000;
+  const startKey = new Date(startMs).toISOString().slice(0, 10);
+  const endKey = new Date(startMs + (days - 1) * DAY).toISOString().slice(0, 10);
+  const today = new Date(now).toISOString().slice(0, 10);
+  if (today > endKey) return null;
+  const upcoming = today < startKey;
+  const day = upcoming
+    ? 0
+    : Math.round((Date.parse(`${today}T00:00:00.000Z`) - startMs) / DAY) + 1;
+  const expected = upcoming ? 0 : Math.min(100, Math.round((day / days) * 100));
+  return {
+    id: challenge.id || null,
+    startDate: startKey,
+    endDate: endKey,
+    days,
+    status: upcoming ? "upcoming" : "active",
+    day,
+    daysLeft: upcoming ? days : Math.max(0, days - day),
+    expected,
+  };
+}
+
+export function setChallengeWindow(challenge) {
+  liveChallengeWindow =
+    challenge && challenge.startDate
+      ? { id: challenge.id || null, startDate: challenge.startDate, days: challenge.days }
+      : null;
+}
+
+export function getChallengeWindow(now = new Date()) {
+  return liveChallengeWindow ? challengePaceAt(liveChallengeWindow, now) : null;
+}
+
 /**
  * Mirror of server calculateDashboardState. Takes categories with nested
  * actions/results/rewards (may include client-generated _deleted flags).
  */
-export function calculateDashboardState(categories, date = new Date(), monthOffset = 0) {
+export function calculateDashboardState(categories, date = new Date(), monthOffset = 0, challenge = undefined) {
   const targetDate = new Date(date);
   targetDate.setMonth(targetDate.getMonth() + (monthOffset || 0));
 
@@ -182,8 +229,18 @@ export function calculateDashboardState(categories, date = new Date(), monthOffs
   const dayOfMonth = targetDate.getDate();
   const daysLeft = daysInMonth - dayOfMonth;
 
+  // The live challenge window replaces calendar pace only on the live month's
+  // "today" view; history months and offset views stay calendar-based.
+  const now = new Date();
+  const utcKey = (d) => new Date(d).toISOString().slice(0, 10);
+  const window = challenge === undefined ? getChallengeWindow(now) : challengePaceAt(challenge, now);
+  const appliedChallenge =
+    window && monthOffset === 0 && utcKey(targetDate) === utcKey(now) ? window : null;
+  const chartDays = appliedChallenge ? appliedChallenge.days : daysInMonth;
+  const chartDay = appliedChallenge ? appliedChallenge.day : dayOfMonth;
+
   const qualityPercent = Math.round(computeOverallPct(categories));
-  const expectedPercent = expectedPct(targetDate);
+  const expectedPercent = appliedChallenge ? appliedChallenge.expected : expectedPct(targetDate);
   const status = statusOf(qualityPercent, expectedPercent);
   const statusCol = statusColor(status);
 
@@ -193,20 +250,21 @@ export function calculateDashboardState(categories, date = new Date(), monthOffs
   const investTarget = investResult ? investResult.target : 1000;
 
   const cumulative = [];
-  for (let d = 1; d <= dayOfMonth; d++) {
-    const ratio = d / daysInMonth;
+  for (let d = 1; d <= chartDay; d++) {
+    const ratio = d / chartDays;
     const value = Math.round(ratio * qualityPercent * 10) / 10;
-    cumulative.push({ day: d, value, color: statusColor(value, (d / daysInMonth) * 100) });
+    cumulative.push({ day: d, value, color: statusColor(value, (d / chartDays) * 100) });
   }
 
   const shouldBe = [];
-  for (let d = 1; d <= daysInMonth; d++) {
-    shouldBe.push({ day: d, value: Math.round((d / daysInMonth) * 100 * 10) / 10 });
+  for (let d = 1; d <= chartDays; d++) {
+    shouldBe.push({ day: d, value: Math.round((d / chartDays) * 100 * 10) / 10 });
   }
 
-  const goals = [5, 10, 15, 20, 25, 30]
-    .filter((d) => d <= daysInMonth)
-    .map((d) => ({ day: d, value: Math.round((d / daysInMonth) * 100 * 10) / 10 }));
+  const goals = [];
+  for (let d = 5; d <= chartDays; d += 5) {
+    goals.push({ day: d, value: Math.round((d / chartDays) * 100 * 10) / 10 });
+  }
 
   const catOut = (categories || []).map((cat) => {
     const percent = cat.isRewards ? 0 : Math.round(categoryPct(cat));
@@ -279,18 +337,23 @@ export function calculateDashboardState(categories, date = new Date(), monthOffs
       qualityPercent,
       investAmount,
       investTarget: investTarget || 1000,
-      daysLeft,
+      daysLeft: appliedChallenge ? appliedChallenge.daysLeft : daysLeft,
       status,
       statusColor: statusCol,
       expectedPercent: Math.round(expectedPercent * 10) / 10,
       actualPercent: qualityPercent,
-      daysProgress: `${dayOfMonth}/${daysInMonth}`,
+      daysProgress: appliedChallenge
+        ? `${appliedChallenge.day}/${appliedChallenge.days}`
+        : `${dayOfMonth}/${daysInMonth}`,
+      challenge: appliedChallenge || null,
     },
     overallProgress: {
       monthPercent: Math.round(expectedPercent),
       actualPercent: qualityPercent,
       expectedPercent: Math.round(expectedPercent),
-      daysFraction: `${dayOfMonth}/${daysInMonth}`,
+      daysFraction: appliedChallenge
+        ? `${appliedChallenge.day}/${appliedChallenge.days}`
+        : `${dayOfMonth}/${daysInMonth}`,
     },
     chartData: { shouldBe, cumulative, goals },
     categories: catOut,
