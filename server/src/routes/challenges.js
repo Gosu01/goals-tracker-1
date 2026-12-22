@@ -3,48 +3,38 @@ import { randomUUID } from "crypto";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth } from "../middleware/auth.js";
 import { cleanText, isEmail, assert, createHttpError } from "../validation/validate.js";
-import {
-  calculateOverallQuality,
-  calculateCategoryPercent,
-  calculateActionPercent,
-  calculateResultPercent,
-} from "../lib/calc.js";
+import { calculateOverallQuality } from "../lib/calc.js";
 import { displayName, computeStreak } from "./leaderboard.js";
 import { recomputeAndLog } from "./dashboard.js";
+import {
+  LAG_GAP,
+  MAX_PENALTY_TIERS,
+  normalizeChallenge,
+  withChallenge,
+  bagOf,
+  utcKey,
+  todayUtcKey,
+  parseKey,
+  addDays,
+  diffDays,
+  cleanDays,
+  penaltiesOf,
+  effectiveTiers,
+  pushHistory,
+  compareCategories,
+} from "../lib/challenge.js";
 
 const router = Router();
 router.use(requireAuth);
 
-// A 30-day head-to-head lives entirely in User.settings.challenge, so no schema
-// migration is needed and the auth settings PATCH (which now preserves unknown
+// A head-to-head lives entirely in User.settings.challenge, so no schema
+// migration is needed and the auth settings PATCH (which preserves unknown
 // keys) cannot wipe it. Shape:
-//   { outgoing: Invite|null, incoming: Invite|null, active: Active|null }
+//   { outgoing, incoming, active, history: [], penalties: Tier[]|null }
 // Invite = { id, fromUserId, fromName, toUserId, toName, startDate, days, createdAt }
-// Active = { id, partnerId, partnerName, startDate, days, createdAt }
-
-const DAY_MS = 86400000;
-const DEFAULT_DAYS = 30;
-const MIN_DAYS = 1;
-const MAX_DAYS = 90;
-// A single task/result counts as "lagging" when it sits at least this many
-// percentage points behind the partner's same item. Small gaps are noise; a
-// big gap fills the penalty slot of that category.
-const LAG_GAP = 25;
-
-// Penalties are shown exactly like rewards: a tier list, with a chip on every
-// tier a player has already "unlocked" (i.e. owes).
-const PENALTY_TIERS = [
-  { points: 1, label: "10 push-ups or a 10-minute walk", detail: "Do it right after you see this." },
-  { points: 2, label: "Write 3 things you are grateful for", detail: "Send them to your partner." },
-  { points: 3, label: "No social media for 24 hours", detail: "Apps off the home screen." },
-  { points: 4, label: "Wake up 30 minutes earlier tomorrow", detail: "Spend the extra time on your payout block." },
-  { points: 5, label: "Do your partner's most-hated chore", detail: "Their pick, your effort." },
-  { points: 6, label: "No sugar / no eating out for 24 hours", detail: "Home food only." },
-  { points: 7, label: "Send a 5-line voice note of what you shipped", detail: "To your partner, before midnight." },
-  { points: 8, label: "Buy or cook your partner a meal", detail: "Their choice." },
-  { points: 9, label: "30 minutes of deep cleaning or a 5 km run", detail: "Partner picks which one." },
-  { points: 10, label: "Public forfeit: post your Day-30 review and shout out the winner", detail: "Plus the tier 8 treat." },
-];
+// Active = { id, partnerId, partnerName, startDate, days, createdAt,
+//            links: { categories, actions, results }, setupRev, startResetDone }
+// Tier   = { id, label, detail, held }
 
 const userSelect = {
   id: true,
@@ -52,44 +42,22 @@ const userSelect = {
   email: true,
   settings: true,
   categories: {
+    orderBy: { sortOrder: "asc" },
     select: {
+      id: true,
       name: true,
+      sortOrder: true,
       actions: {
+        orderBy: { sortOrder: "asc" },
         select: { label: true, weight: true, current: true, target: true, invert: true },
       },
       results: {
+        orderBy: { sortOrder: "asc" },
         select: { label: true, weight: true, current: true, target: true, invert: true },
       },
     },
   },
 };
-
-const bagOf = (settings) =>
-  settings && typeof settings === "object" && !Array.isArray(settings) ? settings : {};
-
-function normalizeChallenge(settings) {
-  const raw = bagOf(settings).challenge;
-  const c = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-  return {
-    outgoing: c.outgoing || null,
-    incoming: c.incoming || null,
-    active: c.active || null,
-  };
-}
-
-const withChallenge = (settings, challenge) => ({ ...bagOf(settings), challenge });
-
-const utcKey = (d) => new Date(d).toISOString().slice(0, 10);
-const todayUtcKey = () => utcKey(new Date());
-const parseKey = (k) => new Date(`${k}T00:00:00.000Z`);
-const addDays = (k, n) => utcKey(new Date(parseKey(k).getTime() + n * DAY_MS));
-const diffDays = (a, b) => Math.round((parseKey(b) - parseKey(a)) / DAY_MS);
-
-function cleanDays(value) {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return DEFAULT_DAYS;
-  return Math.min(MAX_DAYS, Math.max(MIN_DAYS, Math.round(n)));
-}
 
 function publicInvite(inv, direction) {
   const days = cleanDays(inv.days);
@@ -104,119 +72,93 @@ function publicInvite(inv, direction) {
   };
 }
 
-const normKey = (value) => String(value || "").trim().toLowerCase();
-const clampPct = (value) => Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0));
-
-// Real categories only: the Rewards list and categories with no actions are
-// not part of the race score (same filter as calculateOverallQuality).
-const raceCategories = (categories) =>
-  (categories || []).filter(
-    (c) => (c.actions || []).length > 0 && normKey(c.name) !== "rewards"
-  );
-
-function itemsOf(cat) {
-  return [
-    ...(cat.actions || []).map((a) => ({
-      kind: "action",
-      label: a.label,
-      pct: clampPct(calculateActionPercent(a)),
-    })),
-    ...(cat.results || []).map((r) => ({
-      kind: "result",
-      label: r.label,
-      pct: clampPct(calculateResultPercent(r)),
-    })),
-  ];
-}
-
-/**
- * Per-category head-to-head. Categories are matched by name (the invitee gets
- * a copy of the inviter's setup, so names and task labels line up). A task or
- * result is "lagging" when it sits at least LAG_GAP points behind the partner's
- * same item; every lagging item adds one penalty point to that category's slot.
- * Only lagging labels are ever exposed — never the full task list.
- */
-function compareCategories(youCats, partnerCats) {
-  const youActive = raceCategories(youCats);
-  const themActive = raceCategories(partnerCats);
-  const themByName = new Map(themActive.map((c) => [normKey(c.name), c]));
-  const used = new Set();
-
-  return youActive.map((yc, i) => {
-    let pc = themByName.get(normKey(yc.name)) || null;
-    if (pc) used.add(pc);
-    else if (themActive[i] && !used.has(themActive[i])) {
-      pc = themActive[i];
-      used.add(pc);
-    }
-
-    const youPct = Math.round(clampPct(calculateCategoryPercent(yc)));
-    const partnerPct = pc ? Math.round(clampPct(calculateCategoryPercent(pc))) : 0;
-
-    const themItems = pc ? itemsOf(pc) : [];
-    const themByKey = new Map(
-      themItems.map((it) => [`${it.kind}:${normKey(it.label)}`, it])
-    );
-
-    const lagging = [];
-    let youPenalty = 0;
-    let partnerPenalty = 0;
-    for (const yi of itemsOf(yc)) {
-      const ti = themByKey.get(`${yi.kind}:${normKey(yi.label)}`);
-      if (!ti) continue;
-      const y = Math.round(yi.pct);
-      const t = Math.round(ti.pct);
-      if (y - t >= LAG_GAP) {
-        lagging.push({ label: yi.label, side: "you", youPct: y, partnerPct: t });
-        youPenalty += 1;
-      } else if (t - y >= LAG_GAP) {
-        lagging.push({ label: yi.label, side: "partner", youPct: y, partnerPct: t });
-        partnerPenalty += 1;
-      }
-    }
-
-    return {
-      name: yc.name,
-      youPct,
-      partnerPct,
-      gap: youPct - partnerPct,
-      youPenalty,
-      partnerPenalty,
-      lagging,
-    };
-  });
-}
-
-function metricsOf(user, logs, elapsedCount) {
+function metricsOf(user, logs, elapsedCount, expected) {
   const seen = new Set((logs || []).map((l) => utcKey(l.date)));
   const missedDays = Math.max(0, elapsedCount - seen.size);
+  const percent = Math.max(0, Math.min(100, Math.round(calculateOverallQuality(user.categories))));
   return {
     name: displayName(user.name, user.email),
-    percent: Math.max(0, Math.min(100, Math.round(calculateOverallQuality(user.categories)))),
+    percent,
     streak: computeStreak(bagOf(user.settings).activity),
     missedDays,
     lagPoints: 0,
     penaltyPoints: 0,
+    expected,
+    delta: percent - expected,
   };
 }
 
-async function buildStatus(me) {
-  const today = todayUtcKey();
-  const ch = normalizeChallenge(me.settings);
-  const base = {
-    today,
-    tiers: PENALTY_TIERS,
-    lagGap: LAG_GAP,
-    incoming: ch.incoming ? publicInvite(ch.incoming, "incoming") : null,
-    outgoing: ch.outgoing ? publicInvite(ch.outgoing, "outgoing") : null,
-    active: null,
+/**
+ * Day 1 reset: the moment a challenge enters its window, both accounts start
+ * from 0% (actions, results and reward claims zeroed) without writing a
+ * ProgressLog. Runs once per challenge and bumps setupRev so both clients
+ * refresh their dashboards.
+ */
+async function startReset(me, act, today) {
+  const meCh = normalizeChallenge(me.settings);
+  const partner = await prisma.user.findUnique({
+    where: { id: act.partnerId },
+    select: {
+      id: true,
+      settings: true,
+      categories: { select: { id: true } },
+    },
+  });
+
+  const ops = [];
+  const zero = (categories) => {
+    const ids = (categories || []).map((c) => c.id);
+    if (!ids.length) return;
+    ops.push(
+      prisma.action.updateMany({
+        where: { categoryId: { in: ids } },
+        data: { current: 0, lastResetAt: null },
+      }),
+      prisma.result.updateMany({ where: { categoryId: { in: ids } }, data: { current: 0 } }),
+      prisma.reward.updateMany({
+        where: { categoryId: { in: ids } },
+        data: { claimed: false, claimedAt: null },
+      })
+    );
   };
-  if (!ch.active) return base;
 
-  const act = ch.active;
-  const partner = await prisma.user.findUnique({ where: { id: act.partnerId }, select: userSelect });
-  if (!partner) return base;
+  zero(me.categories);
+  const partnerCh = partner ? normalizeChallenge(partner.settings) : null;
+  const partnerIn = !!(partner && partnerCh?.active && partnerCh.active.id === act.id);
+  if (partnerIn) zero(partner.categories);
 
+  const rev =
+    Math.max(Number(act.setupRev) || 0, partnerIn ? Number(partnerCh.active.setupRev) || 0 : 0) + 1;
+  const stamp = new Date().toISOString();
+
+  ops.push(
+    prisma.user.update({
+      where: { id: me.id },
+      data: {
+        settings: withChallenge(me.settings, {
+          ...meCh,
+          active: { ...act, startResetDone: true, startResetAt: stamp, setupRev: rev },
+        }),
+      },
+    })
+  );
+  if (partnerIn) {
+    ops.push(
+      prisma.user.update({
+        where: { id: partner.id },
+        data: {
+          settings: withChallenge(partner.settings, {
+            ...partnerCh,
+            active: { ...partnerCh.active, startResetDone: true, startResetAt: stamp, setupRev: rev },
+          }),
+        },
+      })
+    );
+  }
+  await prisma.$transaction(ops);
+}
+
+async function computeHeadToHead(me, partner, act, today) {
   const startDate = act.startDate;
   const days = cleanDays(act.days);
   const endDate = addDays(startDate, days - 1);
@@ -236,6 +178,8 @@ async function buildStatus(me) {
     day = diffDays(startDate, today) + 1;
     daysLeft = days - day;
   }
+  const expected =
+    status === "upcoming" ? 0 : status === "finished" ? 100 : Math.min(100, Math.round((day / days) * 100));
 
   // Elapsed days that count toward "missed": every challenge day strictly
   // before today, capped at the last day of the window. A day counts as missed
@@ -258,34 +202,162 @@ async function buildStatus(me) {
       ])
     : [[], []];
 
-  const you = metricsOf(me, youLogs, elapsedCount);
-  const them = metricsOf(partner, partnerLogs, elapsedCount);
+  const you = metricsOf(me, youLogs, elapsedCount, expected);
+  const them = metricsOf(partner, partnerLogs, elapsedCount, expected);
   const gap = you.percent - them.percent;
 
   // Penalty per category: a slot fills when any task/result inside that
   // category lags the partner's same item by at least LAG_GAP points.
-  const categories = compareCategories(me.categories, partner.categories);
+  const categories = compareCategories(me.categories, partner.categories).map((c) => ({
+    ...c,
+    expected,
+  }));
   you.lagPoints = categories.reduce((sum, c) => sum + c.youPenalty, 0);
   them.lagPoints = categories.reduce((sum, c) => sum + c.partnerPenalty, 0);
   you.penaltyPoints = you.missedDays + you.lagPoints;
   them.penaltyPoints = them.missedDays + them.lagPoints;
 
   return {
-    ...base,
-    active: {
-      id: act.id,
-      startDate,
-      endDate,
-      days,
-      status,
-      day,
-      daysLeft,
-      you,
-      partner: them,
-      gap,
-      categories,
-    },
+    id: act.id,
+    startDate,
+    endDate,
+    days,
+    status,
+    day,
+    daysLeft,
+    expected,
+    you,
+    partner: them,
+    gap,
+    categories,
+    setupRev: Number(act.setupRev) || 0,
   };
+}
+
+function archiveEntry(act, h, side, endedEarly, endedAt) {
+  const youSide = side === "you" ? h.you : h.partner;
+  const themSide = side === "you" ? h.partner : h.you;
+  const gap = youSide.percent - themSide.percent;
+  const result = gap > 0 ? "won" : gap < 0 ? "lost" : "tie";
+  const winnerName = result === "tie" ? null : result === "won" ? youSide.name : themSide.name;
+  return {
+    id: act.id,
+    startDate: h.startDate,
+    endDate: h.endDate,
+    days: h.days,
+    endedAt,
+    endedEarly: !!endedEarly,
+    partnerName: themSide.name,
+    you: {
+      percent: youSide.percent,
+      streak: youSide.streak,
+      missedDays: youSide.missedDays,
+      lagPoints: youSide.lagPoints,
+      penaltyPoints: youSide.penaltyPoints,
+    },
+    partner: {
+      percent: themSide.percent,
+      streak: themSide.streak,
+      missedDays: themSide.missedDays,
+      lagPoints: themSide.lagPoints,
+      penaltyPoints: themSide.penaltyPoints,
+    },
+    gap,
+    result,
+    winnerName,
+    categories: (h.categories || []).map((c) => ({
+      name: c.name,
+      youPct: side === "you" ? c.youPct : c.partnerPct,
+      partnerPct: side === "you" ? c.partnerPct : c.youPct,
+      gap: side === "you" ? c.gap : -c.gap,
+    })),
+  };
+}
+
+/**
+ * End a challenge for both sides: clear `active` and push a personal archive
+ * entry into each member's history. Once active is cleared no further penalty
+ * points accrue. The partner side is only touched if it still points at the
+ * same challenge id.
+ */
+async function finishChallenge(me, partner, act, h, { endedEarly = false, today = todayUtcKey() } = {}) {
+  const meCh = normalizeChallenge(me.settings);
+  const meEntry = archiveEntry(act, h, "you", endedEarly, today);
+  const ops = [
+    prisma.user.update({
+      where: { id: me.id },
+      data: {
+        settings: withChallenge(me.settings, {
+          ...meCh,
+          active: null,
+          history: pushHistory(meCh.history, meEntry),
+        }),
+      },
+    }),
+  ];
+  if (partner) {
+    const partnerCh = normalizeChallenge(partner.settings);
+    if (partnerCh.active && partnerCh.active.id === act.id) {
+      const partnerEntry = archiveEntry(act, h, "partner", endedEarly, today);
+      ops.push(
+        prisma.user.update({
+          where: { id: partner.id },
+          data: {
+            settings: withChallenge(partner.settings, {
+              ...partnerCh,
+              active: null,
+              history: pushHistory(partnerCh.history, partnerEntry),
+            }),
+          },
+        })
+      );
+    }
+  }
+  await prisma.$transaction(ops);
+  return meEntry;
+}
+
+async function buildStatus(me, allowReset = true) {
+  const today = todayUtcKey();
+  const ch = normalizeChallenge(me.settings);
+  const penaltyList = penaltiesOf(ch);
+  const base = {
+    today,
+    tiers: effectiveTiers(penaltyList),
+    penalties: penaltyList,
+    lagGap: LAG_GAP,
+    incoming: ch.incoming ? publicInvite(ch.incoming, "incoming") : null,
+    outgoing: ch.outgoing ? publicInvite(ch.outgoing, "outgoing") : null,
+    active: null,
+    history: ch.history,
+  };
+  if (!ch.active) return base;
+
+  const act = ch.active;
+  const startDate = act.startDate;
+  const days = cleanDays(act.days);
+  const endDate = addDays(startDate, days - 1);
+
+  // Day 1: zero both accounts once, then re-read me and continue without
+  // risking another reset pass.
+  if (allowReset && !act.startResetDone && today >= startDate && today <= endDate) {
+    await startReset(me, act, today);
+    const fresh = await prisma.user.findUnique({ where: { id: me.id }, select: userSelect });
+    if (fresh) return buildStatus(fresh, false);
+  }
+
+  const partner = await prisma.user.findUnique({ where: { id: act.partnerId }, select: userSelect });
+  if (!partner) return base;
+
+  const h = await computeHeadToHead(me, partner, act, today);
+
+  // Natural finish: archive both sides and stop showing the challenge.
+  if (h.status === "finished") {
+    const entry = await finishChallenge(me, partner, act, h, { endedEarly: false, today });
+    return { ...base, history: pushHistory(ch.history, entry), active: null };
+  }
+
+  return { ...base, active: h };
 }
 
 async function loadStatus(userId) {
@@ -298,18 +370,26 @@ async function loadStatus(userId) {
  * Give the invitee a fresh copy of the inviter's setup: same categories,
  * actions, results and rewards, all progress zeroed and no reward claimed.
  * Explicit ids are generated up front so reward links (linkedActionId /
- * linkedResultId) can be remapped to the new rows.
+ * linkedResultId) can be remapped to the new rows, and both link directions
+ * are returned so later structural edits can be reconciled by id.
  */
 async function copySetup(sourceCategories, userId) {
   await prisma.category.deleteMany({ where: { userId } });
 
-  for (const cat of sourceCategories) {
-    const actionIds = new Map();
-    const resultIds = new Map();
+  const forward = { categories: {}, actions: {}, results: {} };
+  const backward = { categories: {}, actions: {}, results: {} };
 
+  for (const cat of sourceCategories) {
+    const catId = randomUUID();
+    forward.categories[cat.id] = catId;
+    backward.categories[catId] = cat.id;
+
+    const actionIds = new Map();
     const actions = (cat.actions || []).map((a, i) => {
       const id = randomUUID();
       actionIds.set(a.id, id);
+      forward.actions[a.id] = id;
+      backward.actions[id] = a.id;
       return {
         id,
         label: a.label,
@@ -326,9 +406,12 @@ async function copySetup(sourceCategories, userId) {
       };
     });
 
+    const resultIds = new Map();
     const results = (cat.results || []).map((r, i) => {
       const id = randomUUID();
       resultIds.set(r.id, id);
+      forward.results[r.id] = id;
+      backward.results[id] = r.id;
       return {
         id,
         label: r.label,
@@ -358,7 +441,7 @@ async function copySetup(sourceCategories, userId) {
 
     await prisma.category.create({
       data: {
-        id: randomUUID(),
+        id: catId,
         userId,
         name: cat.name,
         slug: cat.slug,
@@ -372,6 +455,8 @@ async function copySetup(sourceCategories, userId) {
       },
     });
   }
+
+  return { forward, backward };
 }
 
 /** Current challenge state for the signed-in member. */
@@ -552,16 +637,30 @@ router.post("/respond", async (req, res, next) => {
     const days = cleanDays(inv.days);
     const createdAt = inv.createdAt || new Date().toISOString();
 
-    await copySetup(inviter.categories, me.id);
+    const { forward, backward } = await copySetup(inviter.categories, me.id);
 
-    const shared = { id: inv.id, startDate, days, createdAt };
+    const shared = { id: inv.id, startDate, days, createdAt, setupRev: 1, startResetDone: false };
+    const meActive = {
+      ...shared,
+      partnerId: inviter.id,
+      partnerName: displayName(inviter.name, inviter.email),
+      links: backward,
+    };
+    const inviterActive = {
+      ...shared,
+      partnerId: me.id,
+      partnerName: displayName(me.name, me.email),
+      links: forward,
+    };
+
     await prisma.user.update({
       where: { id: me.id },
       data: {
         settings: withChallenge(me.settings, {
+          ...meCh,
           outgoing: null,
           incoming: null,
-          active: { ...shared, partnerId: inviter.id, partnerName: displayName(inviter.name, inviter.email) },
+          active: meActive,
         }),
       },
     });
@@ -569,15 +668,22 @@ router.post("/respond", async (req, res, next) => {
       where: { id: inviter.id },
       data: {
         settings: withChallenge(inviter.settings, {
+          ...invCh,
           outgoing: null,
           incoming: null,
-          active: { ...shared, partnerId: me.id, partnerName: displayName(me.name, me.email) },
+          active: inviterActive,
         }),
       },
     });
 
     // Persist fresh scores for both sides (best effort — never fail the accept).
-    await Promise.allSettled([recomputeAndLog(me.id), recomputeAndLog(inviter.id)]);
+    // When the window starts today the invitee's zeroed setup must not write a
+    // progress log, and the inviter keeps pre-start progress until Day 1.
+    const persist = startDate > today;
+    await Promise.allSettled([
+      recomputeAndLog(me.id, 0, new Date(), { persist }),
+      recomputeAndLog(inviter.id, 0, new Date(), { persist }),
+    ]);
 
     return res.json(await loadStatus(me.id));
   } catch (err) {
@@ -616,31 +722,128 @@ router.post("/cancel", async (req, res, next) => {
   }
 });
 
-/** End the active challenge for both sides. */
+/** End the active challenge for both sides and archive it to history. */
 router.post("/leave", async (req, res, next) => {
   try {
-    const me = await prisma.user.findUnique({ where: { id: req.user.id } });
+    const me = await prisma.user.findUnique({ where: { id: req.user.id }, select: userSelect });
     if (!me) throw createHttpError(404, "User not found");
 
     const meCh = normalizeChallenge(me.settings);
     assert(meCh.active, 400, "You are not in a challenge");
     const act = meCh.active;
+    const today = todayUtcKey();
+
+    const partner = await prisma.user.findUnique({ where: { id: act.partnerId }, select: userSelect });
+    if (!partner) {
+      await prisma.user.update({
+        where: { id: me.id },
+        data: { settings: withChallenge(me.settings, { ...meCh, active: null }) },
+      });
+    } else {
+      const h = await computeHeadToHead(me, partner, act, today);
+      await finishChallenge(me, partner, act, h, { endedEarly: h.status !== "finished", today });
+    }
+
+    return res.json(await loadStatus(me.id));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---- Penalty tier list (per member, editable, like rewards) -----------------
+
+router.post("/penalties", async (req, res, next) => {
+  try {
+    const me = await prisma.user.findUnique({ where: { id: req.user.id } });
+    if (!me) throw createHttpError(404, "User not found");
+    const ch = normalizeChallenge(me.settings);
+    const list = penaltiesOf(ch);
+    const label = cleanText(req.body?.label, 120);
+    const detail = cleanText(req.body?.detail, 160);
+    assert(label, 400, "Penalty label is required");
+    assert(list.length < MAX_PENALTY_TIERS, 400, `Penalty list is full (${MAX_PENALTY_TIERS} max)`);
+
+    const nextList = [...list, { id: randomUUID(), label, detail, held: false }];
+    await prisma.user.update({
+      where: { id: me.id },
+      data: { settings: withChallenge(me.settings, { ...ch, penalties: nextList }) },
+    });
+    return res.json(await loadStatus(me.id));
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post("/penalties/reorder", async (req, res, next) => {
+  try {
+    const me = await prisma.user.findUnique({ where: { id: req.user.id } });
+    if (!me) throw createHttpError(404, "User not found");
+    const ch = normalizeChallenge(me.settings);
+    const list = penaltiesOf(ch);
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter((x) => typeof x === "string") : [];
+    assert(ids.length > 0, 400, "ids must be a non-empty array");
+
+    const byId = new Map(list.map((t) => [t.id, t]));
+    const seen = new Set();
+    const nextList = [];
+    for (const id of ids) {
+      if (!byId.has(id) || seen.has(id)) continue;
+      seen.add(id);
+      nextList.push(byId.get(id));
+    }
+    for (const t of list) if (!seen.has(t.id)) nextList.push(t);
 
     await prisma.user.update({
       where: { id: me.id },
-      data: { settings: withChallenge(me.settings, { ...meCh, active: null }) },
+      data: { settings: withChallenge(me.settings, { ...ch, penalties: nextList }) },
     });
-    const partner = await prisma.user.findUnique({ where: { id: act.partnerId } });
-    if (partner) {
-      const partnerCh = normalizeChallenge(partner.settings);
-      if (partnerCh.active && partnerCh.active.id === act.id) {
-        await prisma.user.update({
-          where: { id: partner.id },
-          data: { settings: withChallenge(partner.settings, { ...partnerCh, active: null }) },
-        });
-      }
-    }
+    return res.json(await loadStatus(me.id));
+  } catch (err) {
+    next(err);
+  }
+});
 
+router.patch("/penalties/:id", async (req, res, next) => {
+  try {
+    const me = await prisma.user.findUnique({ where: { id: req.user.id } });
+    if (!me) throw createHttpError(404, "User not found");
+    const ch = normalizeChallenge(me.settings);
+    const list = penaltiesOf(ch);
+    const target = list.find((t) => t.id === req.params.id);
+    if (!target) throw createHttpError(404, "Penalty tier not found");
+
+    let label = target.label;
+    let detail = target.detail;
+    let held = target.held;
+    if (req.body?.label !== undefined) {
+      label = cleanText(req.body.label, 120);
+      assert(label, 400, "Penalty label cannot be empty");
+    }
+    if (req.body?.detail !== undefined) detail = cleanText(req.body.detail, 160);
+    if (req.body?.held !== undefined) held = req.body.held === true;
+
+    const nextList = list.map((t) => (t.id === target.id ? { ...t, label, detail, held } : t));
+    await prisma.user.update({
+      where: { id: me.id },
+      data: { settings: withChallenge(me.settings, { ...ch, penalties: nextList }) },
+    });
+    return res.json(await loadStatus(me.id));
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete("/penalties/:id", async (req, res, next) => {
+  try {
+    const me = await prisma.user.findUnique({ where: { id: req.user.id } });
+    if (!me) throw createHttpError(404, "User not found");
+    const ch = normalizeChallenge(me.settings);
+    const list = penaltiesOf(ch);
+    const nextList = list.filter((t) => t.id !== req.params.id);
+    await prisma.user.update({
+      where: { id: me.id },
+      data: { settings: withChallenge(me.settings, { ...ch, penalties: nextList }) },
+    });
     return res.json(await loadStatus(me.id));
   } catch (err) {
     next(err);

@@ -237,6 +237,22 @@ function paddedDayKeyOfLog(l) {
   return null;
 }
 
+function mapServerLogs(progress) {
+  return (progress?.logs || []).map((l) => ({
+    id: l.id,
+    year: l.year,
+    month: l.month,
+    dayOfMonth: l.dayOfMonth,
+    qualityScore: l.qualityScore,
+    expectedScore: l.expectedScore,
+    resultsScore: l.resultsScore,
+    dateKey: l.dateKey || paddedDayKeyOfLog(l),
+  }));
+}
+
+// Dedupe concurrent partner-structure refreshes across the modal and spotlight.
+let refreshInFlight = null;
+
 // Targeted immutable update: replace only the matching category (cloned) so the
 // references of sibling categories stay stable. This lets React.memo on cards
 // skip re-rendering unaffected categories. Returns the SAME array reference if
@@ -815,16 +831,7 @@ export const useGoalsStore = create(
         // group on `dateKey` ("YYYY-MM-DD"). Dropping it here meant every
         // server-backed log failed the chart's month filter, so a signed-in
         // user saw an empty chart while guest mode worked.
-        const logs = (progress?.logs || []).map((l) => ({
-          id: l.id,
-          year: l.year,
-          month: l.month,
-          dayOfMonth: l.dayOfMonth,
-          qualityScore: l.qualityScore,
-          expectedScore: l.expectedScore,
-          resultsScore: l.resultsScore,
-          dateKey: l.dateKey || paddedDayKeyOfLog(l),
-        }));
+        const logs = mapServerLogs(progress);
 
         // Onboarding belongs to the account, not to the browser. A fresh
         // signup sets it explicitly after this call; every other login must
@@ -1061,16 +1068,7 @@ export const useGoalsStore = create(
               ? api.progress({}).catch(() => ({ logs: [] }))
               : Promise.resolve({ logs: refreshedLogs }),
           ]);
-          const logs = (progress?.logs || []).map((l) => ({
-            id: l.id,
-            year: l.year,
-            month: l.month,
-            dayOfMonth: l.dayOfMonth,
-            qualityScore: l.qualityScore,
-            expectedScore: l.expectedScore,
-            resultsScore: l.resultsScore,
-            dateKey: l.dateKey || paddedDayKeyOfLog(l),
-          }));
+          const logs = mapServerLogs(progress);
           set({
             user: { email: user.email, name: user.name },
             isGuest: false,
@@ -1129,6 +1127,50 @@ export const useGoalsStore = create(
           get().derive();
           return false;
         }
+      },
+
+      // Pull the dashboard again after the partner changes the shared task
+      // structure. Never overwrite unsent local edits; the caller retries on
+      // its next poll when this returns false.
+      refreshFromServer: async () => {
+        const s = get();
+        if (s.isGuest || !s.isServerBacked || s.viewingHistory) return false;
+        if (s.pendingMutations.length > 0 || s.flushing || !getAccessToken()) return false;
+        if (refreshInFlight) return refreshInFlight;
+        refreshInFlight = (async () => {
+          try {
+            const [dashboard, progress] = await Promise.all([
+              api.dashboard(),
+              api.progress({}).catch(() => null),
+            ]);
+            const cur = get();
+            if (
+              cur.isGuest ||
+              !cur.isServerBacked ||
+              cur.viewingHistory ||
+              cur.pendingMutations.length > 0 ||
+              cur.flushing
+            ) {
+              return false;
+            }
+            const patch = {
+              categories: normalizeResetTypes(
+                ensureRewardTiers(deepClone(dashboard.categories || []))
+              ),
+              lastSyncedAt: new Date().toISOString(),
+            };
+            if (progress) patch.progressLogs = mapServerLogs(progress);
+            set(patch);
+            get().derive();
+            get().ensureDailyLog(get().categories, get().dashboard);
+            return true;
+          } catch {
+            return false;
+          } finally {
+            refreshInFlight = null;
+          }
+        })();
+        return refreshInFlight;
       },
 
       syncToAccount: async (mode = "merge") => {
@@ -1784,6 +1826,7 @@ export const useGoalsStore = create(
               incrementBy: data.incrementBy ?? 1,
               resetType: data.resetType ?? "monthly",
               actionType: data.actionType || (data.unit ? "amount" : "count"),
+              autoNormalize: true,
             },
           },
         });

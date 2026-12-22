@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { useGoalsStore } from "../store/useGoalsStore";
 import { IconFlame } from "./Icons";
@@ -17,6 +17,18 @@ const fmtDate = (key) => {
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
 };
 
+const fmtDelta = (value) => {
+  const n = Math.round(Number(value) || 0);
+  const sign = n > 0 ? "+" : n < 0 ? "-" : "±";
+  return `${sign}${Math.abs(n)}%`;
+};
+
+const goldChip = {
+  background: "rgba(232,180,75,0.12)",
+  color: "var(--color-gold, #E8B44B)",
+  border: "1px solid rgba(232,180,75,0.35)",
+};
+
 const primaryBtn = {
   background: "var(--color-accent)",
   color: "#101010",
@@ -28,11 +40,20 @@ const ghostBtn = {
   background: "linear-gradient(180deg, rgba(229,246,240,0.07), rgba(229,246,240,0.02))",
 };
 
-function MiniBar({ percent, tone }) {
+function MiniBar({ percent, tone, expected = null }) {
   const width = Math.max(0, Math.min(100, Number(percent) || 0));
+  const exp = expected == null ? null : Math.max(0, Math.min(100, Number(expected) || 0));
   return (
-    <div className="h-2 rounded-full overflow-hidden flex-1" style={{ background: "var(--color-sunken)" }}>
+    <div className="relative h-2 rounded-full flex-1" style={{ background: "var(--color-sunken)" }}>
       <div className="h-full rounded-full transition-all" style={{ width: `${width}%`, background: tone }} />
+      {exp != null && (
+        <span
+          aria-hidden="true"
+          title={`Pace ${exp}%`}
+          className="absolute top-[-2px] bottom-[-2px] w-[2px] rounded-full"
+          style={{ left: `calc(${exp}% - 1px)`, background: "var(--color-text-tertiary)", opacity: 0.85 }}
+        />
+      )}
     </div>
   );
 }
@@ -52,15 +73,39 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
   const openAuth = useGoalsStore((s) => s.openAuth);
   const signedIn = !!user && !isGuest;
   const [data, setData] = useState(null);
+  const seenRef = useRef({ id: null, rev: null });
+
+  // Same rev-triggered dashboard refresh as the challenge modal: when the
+  // partner edits the shared task structure, pull the fresh setup into the
+  // live store once per revision.
+  const noteServerData = useCallback((d) => {
+    const actData = d?.active;
+    const prev = seenRef.current;
+    if (!actData) {
+      seenRef.current = { id: null, rev: null };
+      return;
+    }
+    const rev = Number(actData.setupRev) || 0;
+    if (prev.id === actData.id && prev.rev != null && prev.rev !== rev) {
+      Promise.resolve(useGoalsStore.getState().refreshFromServer?.())
+        .then((ok) => {
+          if (ok) seenRef.current = { id: actData.id, rev };
+        })
+        .catch(() => {});
+      return;
+    }
+    seenRef.current = { id: actData.id, rev };
+  }, []);
 
   const load = useCallback(async () => {
     try {
       const d = await api.challenge();
       setData(d);
+      noteServerData(d);
     } catch {
       // Keep the last good state; the modal surfaces any error in detail.
     }
-  }, []);
+  }, [noteServerData]);
 
   useEffect(() => {
     if (!signedIn) {
@@ -210,7 +255,11 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
                 {you.percent ?? 0}%
               </span>
             </div>
-            <MiniBar percent={you.percent} tone="var(--color-accent)" />
+            <MiniBar
+              percent={you.percent}
+              tone="var(--color-accent)"
+              expected={active.status === "active" ? active.expected : null}
+            />
           </div>
           <div className="flex flex-col gap-1.5">
             <div className="flex items-baseline justify-between gap-2">
@@ -221,7 +270,11 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
                 {partner.percent ?? 0}%
               </span>
             </div>
-            <MiniBar percent={partner.percent} tone="var(--color-teal, #6DF5E3)" />
+            <MiniBar
+              percent={partner.percent}
+              tone="var(--color-teal, #6DF5E3)"
+              expected={active.status === "active" ? active.expected : null}
+            />
           </div>
         </div>
 
@@ -229,18 +282,23 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
           <span>
             {statusLine} · <span style={{ color: "var(--color-text-secondary)", fontWeight: 600 }}>{lead}</span>
           </span>
-          <span className="inline-flex items-center gap-2">
+          <span className="inline-flex flex-wrap items-center gap-2">
+            {active.status === "active" && active.expected != null && (
+              <span
+                className="px-2 py-0.5 rounded-full font-semibold tabular-nums"
+                style={
+                  Number(you.delta) < 0 || Number(partner.delta) < 0
+                    ? goldChip
+                    : { background: "var(--color-sunken)", color: "var(--color-text-secondary)" }
+                }
+              >
+                Pace {active.expected}% · You {fmtDelta(you.delta)} · {partner.name} {fmtDelta(partner.delta)}
+              </span>
+            )}
             <span className="px-2 py-0.5 rounded-full" style={{ background: "var(--color-sunken)", color: "var(--color-text-secondary)" }}>
               Missed: you {you.missedDays ?? 0}d · {partner.name} {partner.missedDays ?? 0}d
             </span>
-            <span
-              className="px-2 py-0.5 rounded-full font-semibold"
-              style={{
-                background: "rgba(232,180,75,0.12)",
-                color: "var(--color-gold, #E8B44B)",
-                border: "1px solid rgba(232,180,75,0.35)",
-              }}
-            >
+            <span className="px-2 py-0.5 rounded-full font-semibold" style={goldChip}>
               Penalty: you {you.penaltyPoints ?? 0} · {partner.name} {partner.penaltyPoints ?? 0}
             </span>
           </span>
@@ -250,6 +308,8 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
           categories={active.categories}
           partnerName={partner.name}
           lagGap={data?.lagGap ?? 25}
+          expected={active.expected}
+          showExpected={active.status === "active"}
         />
       </div>
     );
@@ -313,6 +373,8 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
     );
   }
 
+  const lastHistory = Array.isArray(data?.history) && data.history.length > 0 ? data.history[0] : null;
+
   return shell(
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-start gap-3 min-w-0">
@@ -327,6 +389,13 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
           <p className="text-xs mt-0.5" style={{ color: "var(--color-text-secondary)" }}>
             Pick a partner and a duration (1–90 days), head-to-head miya b miya. They accept, get the exact same tasks at 0%, and a penalty slot fills in any category where a task lags behind.
           </p>
+          {lastHistory && (
+            <p className="text-[11px] mt-1" style={{ color: "var(--color-text-tertiary)" }}>
+              Last: {lastHistory.result === "won" ? "won" : lastHistory.result === "lost" ? "lost" : "tie"} vs{" "}
+              {lastHistory.partnerName} · {lastHistory.you?.percent ?? 0}% vs {lastHistory.partner?.percent ?? 0}%
+              {lastHistory.endedEarly ? " · ended early" : ""}
+            </p>
+          )}
         </div>
       </div>
       <button

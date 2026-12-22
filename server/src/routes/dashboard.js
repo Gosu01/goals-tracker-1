@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
 import { aggregateResultsPct, calculateDashboardState } from "../lib/calc.js";
+import { activeChallengeInWindow, todayUtcKey } from "../lib/challenge.js";
 import { requireAuth } from "../middleware/auth.js";
 import { createHttpError } from "../validation/validate.js";
 
@@ -122,8 +123,11 @@ router.post("/rollover", async (req, res, next) => {
     if (from >= to) throw createHttpError(400, "from must be an earlier month than to");
 
     const userId = req.user.id;
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { monthOffset: true } });
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { monthOffset: true, settings: true } });
     const monthOffset = user?.monthOffset || 0;
+    // A live challenge is mid-race: a calendar month rollover must not zero
+    // progress until the challenge window itself is over.
+    const locked = !!activeChallengeInWindow(user?.settings, todayUtcKey());
 
     // Idempotency guard. A client whose stored lastMonthKey fell behind (or a
     // rollover response that never reached it) replays this route on every
@@ -165,6 +169,11 @@ router.post("/rollover", async (req, res, next) => {
     });
     if (!existing) {
       await prisma.monthlySnapshot.create({ data: { userId, month: from, data: archived } });
+    }
+
+    if (locked) {
+      const dashboard = await loadDashboardForDate(userId, new Date(), monthOffset);
+      return res.json(dashboard);
     }
 
     await prisma.$transaction([

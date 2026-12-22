@@ -7,11 +7,20 @@
 const GOLD = "var(--color-gold, #E8B44B)";
 const TEAL = "var(--color-teal, #6DF5E3)";
 
-function MiniBar({ percent, tone }) {
+function MiniBar({ percent, tone, expected = null }) {
   const width = Math.max(0, Math.min(100, Number(percent) || 0));
+  const exp = expected == null ? null : Math.max(0, Math.min(100, Number(expected) || 0));
   return (
-    <div className="h-1.5 rounded-full overflow-hidden" style={{ background: "var(--color-elevated, rgba(0,0,0,0.25))" }}>
+    <div className="relative h-1.5 rounded-full" style={{ background: "var(--color-elevated, rgba(0,0,0,0.25))" }}>
       <div className="h-full rounded-full transition-all" style={{ width: `${width}%`, background: tone }} />
+      {exp != null && (
+        <span
+          aria-hidden="true"
+          title={`Pace ${exp}%`}
+          className="absolute top-[-2px] bottom-[-2px] w-[2px] rounded-full"
+          style={{ left: `calc(${exp}% - 1px)`, background: "var(--color-text-tertiary)", opacity: 0.85 }}
+        />
+      )}
     </div>
   );
 }
@@ -44,7 +53,13 @@ function PenaltySlot({ youPenalty, partnerPenalty, partnerName }) {
   );
 }
 
-export default function ChallengeCategories({ categories, partnerName = "Partner", lagGap = 25 }) {
+export default function ChallengeCategories({
+  categories,
+  partnerName = "Partner",
+  lagGap = 25,
+  expected = null,
+  showExpected = false,
+}) {
   const list = Array.isArray(categories) ? categories : [];
   if (list.length === 0) return null;
 
@@ -64,6 +79,9 @@ export default function ChallengeCategories({ categories, partnerName = "Partner
           const partnerPct = Math.max(0, Math.min(100, Number(c.partnerPct) || 0));
           const lagging = Array.isArray(c.lagging) ? c.lagging : [];
           const filled = (c.youPenalty || 0) > 0 || (c.partnerPenalty || 0) > 0;
+          const expRaw = c.expected ?? expected;
+          const exp = expRaw == null ? null : Math.max(0, Math.min(100, Number(expRaw) || 0));
+          const showPace = showExpected && exp != null;
           return (
             <li
               key={c.name}
@@ -74,8 +92,22 @@ export default function ChallengeCategories({ categories, partnerName = "Partner
               }}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold truncate" style={{ color: "var(--color-heading)" }}>
-                  {c.name}
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <span className="text-xs font-bold truncate" style={{ color: "var(--color-heading)" }}>
+                    {c.name}
+                  </span>
+                  {showPace && (
+                    <span
+                      className="px-1.5 py-0.5 rounded-full text-[9px] font-bold tabular-nums shrink-0"
+                      style={{
+                        background: "var(--color-elevated, rgba(0,0,0,0.25))",
+                        color: "var(--color-text-tertiary)",
+                      }}
+                      title="Expected progress by today"
+                    >
+                      Pace {exp}%
+                    </span>
+                  )}
                 </span>
                 <PenaltySlot
                   youPenalty={Number(c.youPenalty) || 0}
@@ -92,7 +124,7 @@ export default function ChallengeCategories({ categories, partnerName = "Partner
                       {youPct}%
                     </span>
                   </div>
-                  <MiniBar percent={youPct} tone="var(--color-accent)" />
+                  <MiniBar percent={youPct} tone="var(--color-accent)" expected={showPace ? exp : null} />
                 </div>
                 <div className="flex flex-col gap-1 min-w-0">
                   <div className="flex items-baseline justify-between gap-1 text-[10px]">
@@ -103,7 +135,7 @@ export default function ChallengeCategories({ categories, partnerName = "Partner
                       {partnerPct}%
                     </span>
                   </div>
-                  <MiniBar percent={partnerPct} tone={TEAL} />
+                  <MiniBar percent={partnerPct} tone={TEAL} expected={showPace ? exp : null} />
                 </div>
               </div>
 

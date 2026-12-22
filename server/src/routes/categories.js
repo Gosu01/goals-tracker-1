@@ -2,6 +2,7 @@ import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth, assertCategoryOwned } from "../middleware/auth.js";
 import { recomputeAndLog } from "./dashboard.js";
+import { recomputeAndSync } from "../lib/challengeSync.js";
 import { cleanText, isDotColor, assert, isNonNegativeNumber, createHttpError } from "../validation/validate.js";
 
 const router = Router();
@@ -23,7 +24,7 @@ router.post("/", async (req, res, next) => {
       const existing = await prisma.category.findUnique({ where: { id } });
       if (existing) {
         if (existing.userId !== req.user.id) throw createHttpError(409, "Category id already in use");
-        const dashboard = await recomputeAndLog(req.user.id);
+        const dashboard = await recomputeAndSync(req.user.id);
         return res.status(201).json({ category: existing, dashboard });
       }
     }
@@ -38,7 +39,7 @@ router.post("/", async (req, res, next) => {
       data: { ...(id ? { id } : {}), userId: req.user.id, name, dotColor, sortOrder },
     });
 
-    const dashboard = await recomputeAndLog(req.user.id);
+    const dashboard = await recomputeAndSync(req.user.id);
     return res.status(201).json({ category, dashboard });
   } catch (err) {
     next(err);
@@ -66,7 +67,12 @@ router.patch("/:id", async (req, res, next) => {
     }
 
     const updated = await prisma.category.update({ where: { id: category.id }, data });
-    const dashboard = await recomputeAndLog(req.user.id);
+    const structural = ["name", "dotColor", "fullWidth", "sortOrder"].some(
+      (key) => req.body[key] !== undefined
+    );
+    const dashboard = structural
+      ? await recomputeAndSync(req.user.id)
+      : await recomputeAndLog(req.user.id);
     return res.json({ category: updated, dashboard });
   } catch (err) {
     next(err);
@@ -77,7 +83,7 @@ router.delete("/:id", async (req, res, next) => {
   try {
     const category = await assertCategoryOwned(req.params.id, req.user.id);
     await prisma.category.delete({ where: { id: category.id } });
-    const dashboard = await recomputeAndLog(req.user.id);
+    const dashboard = await recomputeAndSync(req.user.id);
     return res.json({ ok: true, dashboard });
   } catch (err) {
     next(err);
@@ -98,7 +104,7 @@ router.post("/reorder", async (req, res, next) => {
         prisma.category.update({ where: { id }, data: { sortOrder: i } })
       )
     );
-    const dashboard = await recomputeAndLog(req.user.id);
+    const dashboard = await recomputeAndSync(req.user.id);
     return res.json({ ok: true, dashboard });
   } catch (err) {
     next(err);

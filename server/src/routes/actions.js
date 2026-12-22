@@ -2,6 +2,7 @@ import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth, assertCategoryOwned, assertOwned } from "../middleware/auth.js";
 import { recomputeAndLog } from "./dashboard.js";
+import { recomputeAndSync } from "../lib/challengeSync.js";
 import { ensureWeightsSum100 } from "../lib/weights.js";
 import { cleanText, isWeight, isPositiveNumber, isNonNegativeNumber, assert, createHttpError } from "../validation/validate.js";
 
@@ -37,7 +38,7 @@ router.post("/reorder", async (req, res, next) => {
     await prisma.$transaction(
       toSet.map((id, i) => prisma.action.update({ where: { id }, data: { sortOrder: i } })),
     );
-    const dashboard = await recomputeAndLog(req.user.id);
+    const dashboard = await recomputeAndSync(req.user.id);
     return res.json({ ok: true, dashboard });
   } catch (err) {
     next(err);
@@ -72,7 +73,7 @@ router.post("/:catId/actions", async (req, res, next) => {
       if (existing) {
         if (existing.categoryId !== category.id) throw createHttpError(409, "Action id already in use");
         await ensureWeightsSum100(category.id, { autoNormalize: req.body.autoNormalize === true });
-        const dashboard = await recomputeAndLog(req.user.id);
+        const dashboard = await recomputeAndSync(req.user.id);
         return res.status(201).json({ action: existing, dashboard });
       }
     }
@@ -91,7 +92,7 @@ router.post("/:catId/actions", async (req, res, next) => {
     const autoNormalize = req.body.autoNormalize === true;
     await ensureWeightsSum100(category.id, { autoNormalize });
 
-    const dashboard = await recomputeAndLog(req.user.id);
+    const dashboard = await recomputeAndSync(req.user.id);
     return res.status(201).json({ action, dashboard });
   } catch (err) {
     next(err);
@@ -173,7 +174,20 @@ router.patch("/:id", async (req, res, next) => {
       await ensureWeightsSum100(action.categoryId, { autoNormalize });
     }
 
-    const dashboard = await recomputeAndLog(req.user.id);
+    const structural = [
+      "label",
+      "weight",
+      "target",
+      "unit",
+      "incrementBy",
+      "resetType",
+      "actionType",
+      "sortOrder",
+      "categoryId",
+    ].some((key) => req.body[key] !== undefined);
+    const dashboard = structural
+      ? await recomputeAndSync(req.user.id)
+      : await recomputeAndLog(req.user.id);
     return res.json({ action: updated, dashboard });
   } catch (err) {
     next(err);
@@ -184,7 +198,7 @@ router.delete("/:id", async (req, res, next) => {
   try {
     const action = await assertOwned("action", req.params.id, req.user.id);
     await prisma.action.delete({ where: { id: action.id } });
-    const dashboard = await recomputeAndLog(req.user.id);
+    const dashboard = await recomputeAndSync(req.user.id);
     return res.json({ ok: true, dashboard });
   } catch (err) {
     next(err);
