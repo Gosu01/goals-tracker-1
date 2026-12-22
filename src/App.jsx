@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useGoalsStore } from "./store/useGoalsStore";
 import { BrandMark } from "./components/Brand";
 import useViewportHeight from "./lib/useViewportHeight";
@@ -12,22 +12,25 @@ import Footer from "./components/Footer";
 import AuthScreen from "./components/AuthScreen";
 import AddCategoryButton from "./components/AddCategoryButton";
 import CheckIn from "./components/CheckIn";
-import Notes from "./components/Notes";
-import Pomodoro from "./components/Pomodoro";
-import MonthEndAnalysis from "./components/MonthEndAnalysis";
-import PrintReport from "./components/PrintReport";
-import Leaderboard from "./components/Leaderboard";
-import Challenge from "./components/Challenge";
 import ChallengeSpotlight from "./components/ChallengeSpotlight";
-import PlanPage from "./components/PlanPage";
 import Landing from "./pages/Landing";
 import Legal from "./pages/Legal";
 import ResetPassword from "./components/ResetPassword";
-import Onboarding from "./components/Onboarding";
-import HowToTour from "./components/HowToTour";
-import SettingsPanel from "./components/SettingsPanel";
 import { DialogHost } from "./components/GoalDialogs";
 import { Toaster } from "./components/ui";
+
+// Heavy screens and overlays load on demand so the first dashboard paint only
+// ships what the dashboard actually draws.
+const Notes = lazy(() => import("./components/Notes"));
+const Pomodoro = lazy(() => import("./components/Pomodoro"));
+const MonthEndAnalysis = lazy(() => import("./components/MonthEndAnalysis"));
+const PrintReport = lazy(() => import("./components/PrintReport"));
+const Leaderboard = lazy(() => import("./components/Leaderboard"));
+const Challenge = lazy(() => import("./components/Challenge"));
+const PlanPage = lazy(() => import("./components/PlanPage"));
+const Onboarding = lazy(() => import("./components/Onboarding"));
+const HowToTour = lazy(() => import("./components/HowToTour"));
+const SettingsPanel = lazy(() => import("./components/SettingsPanel"));
 
 const go = (path) => {
   if (window.location.hash !== `#${path}`) window.location.hash = path;
@@ -176,7 +179,11 @@ export default function App() {
   if (!sessionStarted) return <Landing />;
 
   if (onboarding.started && !onboarding.done) {
-    return <Onboarding onFinish={() => go("/app")} />;
+    return (
+      <Suspense fallback={<Loading />}>
+        <Onboarding onFinish={() => go("/app")} />
+      </Suspense>
+    );
   }
 
   return <Dashboard />;
@@ -251,45 +258,49 @@ function Dashboard() {
         onOpenChallenge={() => setShowChallenge(true)}
         onOpenSettings={() => setShowSettings(true)}
       />
-      {showLeaderboard && <Leaderboard onClose={() => setShowLeaderboard(false)} />}
-      {showChallenge && (
-        <Challenge
-          onClose={() => {
-            setShowChallenge(false);
-            setChallengeVersion((v) => v + 1);
-          }}
+      <Suspense fallback={null}>
+        {showLeaderboard && <Leaderboard onClose={() => setShowLeaderboard(false)} />}
+        {showChallenge && (
+          <Challenge
+            onClose={() => {
+              setShowChallenge(false);
+              setChallengeVersion((v) => v + 1);
+            }}
+          />
+        )}
+        <SettingsPanel
+          open={showSettings}
+          onClose={() => setShowSettings(false)}
+          onOpenTour={() => setShowTour(true)}
+          onOpenAnalysis={() => setShowAnalysis(true)}
+          onPrint={() => setShowPrint(true)}
         />
-      )}
-      <SettingsPanel
-        open={showSettings}
-        onClose={() => setShowSettings(false)}
-        onOpenTour={() => setShowTour(true)}
-        onOpenAnalysis={() => setShowAnalysis(true)}
-        onPrint={() => setShowPrint(true)}
-      />
-      <HowToTour
-        open={showTour}
-        onClose={() => {
-          setShowTour(false);
-          setTourSeen(true);
-        }}
-        onDone={() => setTourSeen(true)}
-      />
+        <HowToTour
+          open={showTour}
+          onClose={() => {
+            setShowTour(false);
+            setTourSeen(true);
+          }}
+          onDone={() => setTourSeen(true)}
+        />
+        {showPrint && (
+          <PrintReport
+            cats={categories}
+            dashboard={dashboard}
+            logs={progressLogs}
+            selectedMonth={selectedMonth}
+            user={user}
+            isGuest={isGuest}
+            onClose={() => setShowPrint(false)}
+          />
+        )}
+      </Suspense>
       <DialogHost />
       <Toaster />
-      {showPrint && (
-        <PrintReport
-          cats={categories}
-          dashboard={dashboard}
-          logs={progressLogs}
-          selectedMonth={selectedMonth}
-          user={user}
-          isGuest={isGuest}
-          onClose={() => setShowPrint(false)}
-        />
-      )}
       {view === "plan" ? (
-        <PlanPage categories={categories} onBack={() => setView("dashboard")} />
+        <Suspense fallback={null}>
+          <PlanPage categories={categories} onBack={() => setView("dashboard")} />
+        </Suspense>
       ) : (
       <>
       <div className="page-container flex flex-col gap-4">
@@ -303,7 +314,9 @@ function Dashboard() {
         <ProgressChart logs={progressLogs} dashboard={dashboard} />
 
         {showAnalysis && (
-          <MonthEndAnalysis cats={categories || []} onClose={() => setShowAnalysis(false)} />
+          <Suspense fallback={null}>
+            <MonthEndAnalysis cats={categories || []} onClose={() => setShowAnalysis(false)} />
+          </Suspense>
         )}
 
         <section aria-label="Your categories" className="cats-grid grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -363,8 +376,8 @@ function Dashboard() {
           updateResult(catId, idx, "current", checked ? resultDoneValue(result) : resultNotDoneValue(result));
         }}
       />
-      <Notes />
-      <Pomodoro />
+      <Suspense fallback={null}><Notes /></Suspense>
+      <Suspense fallback={null}><Pomodoro /></Suspense>
       </>
       )}
     </main>

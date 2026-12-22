@@ -24,20 +24,20 @@ const fmtDelta = (value) => {
 };
 
 const goldChip = {
-  background: "rgba(156,100,16,0.10)",
-  color: "#9C6410",
-  border: "1px solid rgba(156,100,16,0.26)",
+  background: "rgba(var(--gold-rgb), 0.10)",
+  color: "var(--color-gold)",
+  border: "1px solid rgba(var(--gold-rgb), 0.26)",
 };
 
 const primaryBtn = {
   background: "var(--color-accent)",
-  color: "#FFFFFF",
+  color: "var(--color-on-accent)",
 };
 
 const ghostBtn = {
   border: "1px solid var(--color-border-subtle)",
   color: "var(--color-text-secondary)",
-  background: "rgba(255,255,255,0.48)",
+  background: "rgba(var(--glass-rgb), 0.48)",
 };
 
 function MiniBar({ percent, tone, expected = null }) {
@@ -177,7 +177,7 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
         <div className="flex items-start gap-3 min-w-0">
           <span
             className="grid place-items-center w-10 h-10 rounded-xl shrink-0"
-            style={{ background: "var(--color-accent)", color: "#FFFFFF" }}
+            style={{ background: "var(--color-accent)", color: "var(--color-on-accent)" }}
           >
             <TrophyIcon />
           </span>
@@ -319,7 +319,7 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
         <div className="flex items-start gap-3 min-w-0">
           <span
             className="grid place-items-center w-10 h-10 rounded-xl shrink-0"
-            style={{ background: "var(--color-accent)", color: "#FFFFFF" }}
+            style={{ background: "var(--color-accent)", color: "var(--color-on-accent)" }}
           >
             <TrophyIcon />
           </span>
@@ -378,7 +378,7 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
       <div className="flex items-start gap-3 min-w-0">
         <span
           className="grid place-items-center w-10 h-10 rounded-xl shrink-0"
-          style={{ background: "var(--color-accent)", color: "#FFFFFF" }}
+          style={{ background: "var(--color-accent)", color: "var(--color-on-accent)" }}
         >
           <TrophyIcon />
         </span>

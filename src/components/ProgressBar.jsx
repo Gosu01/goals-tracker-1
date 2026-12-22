@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useGoalsStore } from "../store/useGoalsStore";
 import { IconInbox } from "./Icons";
 
-const EXEC_PINK = "#B8325C";
+const EXEC_PINK = "var(--chart-exec)";
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
@@ -59,9 +59,9 @@ export default function ProgressBar() {
   const status = !hasData ? "empty" : diff >= 1 ? "AHEAD" : diff <= -1 ? "BEHIND" : "ON TRACK";
   const STATUS_WORDS = { AHEAD: "Ahead", "ON TRACK": "On Track", BEHIND: "Behind", empty: "No data" };
   const STATUS_COLORS = {
-    AHEAD: "#0B7C73",
-    "ON TRACK": "#18794E",
-    BEHIND: "#B4234F",
+    AHEAD: "var(--chart-accent)",
+    "ON TRACK": "var(--chart-success)",
+    BEHIND: "var(--chart-danger)",
     empty: "var(--color-text-tertiary)",
   };
   const statusWord = STATUS_WORDS[status];
@@ -69,8 +69,8 @@ export default function ProgressBar() {
 
   const delta = diff;
   const deltaColor = !hasData ? "var(--color-text-tertiary)"
-    : delta >= 1 ? "#0B7C73"
-    : delta <= -1 ? "#B4234F"
+    : delta >= 1 ? "var(--chart-accent)"
+    : delta <= -1 ? "var(--chart-danger)"
     : "var(--color-text-tertiary)";
 
   return (
@@ -89,8 +89,8 @@ export default function ProgressBar() {
           Execution score
         </span>
         <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full" style={{
-          background: !isLive ? "rgba(184,86,22,0.10)" : "var(--color-accent-muted)",
-          color: !isLive ? "#A34B12" : "var(--color-accent)",
+          background: !isLive ? "rgba(var(--orange-rgb), 0.10)" : "var(--color-accent-muted)",
+          color: !isLive ? "var(--color-orange)" : "var(--color-accent)",
           letterSpacing: "0.04em",
         }} title="Month shown below is set from the header">
           {title}{hasData ? ` · Day ${monthStats.daysCompleted}/${daysTotal}` : ` · Day 0/${daysTotal}`}
@@ -137,7 +137,7 @@ export default function ProgressBar() {
                 background: "var(--color-grey)",
                 borderRadius: "2px",
                 transform: "rotate(45deg)",
-                boxShadow: "0 1px 3px rgba(16,44,38,0.22)",
+                boxShadow: "0 1px 3px rgba(var(--shadow-rgb), 0.22)",
                 zIndex: 2,
               }}
             />

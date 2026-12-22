@@ -131,7 +131,7 @@ export default function Modal({
   return createPortal(
     <div
       className="modal-backdrop fixed inset-0 z-[80] flex items-end sm:items-center justify-center"
-      style={{ background: "rgba(16,44,38,0.28)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }}
+      style={{ background: "var(--scrim)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }}
       {...backdrop}
     >
       <div

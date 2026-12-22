@@ -26,13 +26,15 @@ Two independent npm packages: the root **frontend** (Vite + React 19 + Tailwind 
 
 ## Design
 
-The interface uses a light **Liquid Glass** theme: pale sea-glass canvas, frosted white surfaces, deep teal accent (`#0B7C73`) and printed-paper tones reserved for the print report and notes. Tokens, blur fallbacks and reduced-motion rules live in `src/index.css`. Blur is applied only to key surfaces and disabled on touch/small screens; `prefers-reduced-transparency` falls back to solid fills.
+The interface ships two **Liquid Glass** themes built from the same tokens in `src/index.css`: a light sea-glass daylight palette and a dark sea-glass counterpart (`html[data-theme="dark"]`). The default follows `prefers-color-scheme`, can be switched from the header or **Settings → Appearance** (Light / Dark / System), and is saved under `paceline-theme` with a small inline boot script to avoid a flash on reload. Printed-paper tones stay fixed for the print report and notes paper. Blur is applied only to key surfaces and disabled on touch/small screens; `prefers-reduced-transparency` falls back to solid fills.
+
+Heavy screens and overlays (Plan, timer, checklist, challenge, leaderboard, print report, settings, tour, onboarding, month analysis) are lazy-loaded with `React.lazy` + `Suspense`, keeping the initial tracker bundle under the 500 kB warning threshold.
 
 ## Verification
 
 ```bash
 npm run lint          # oxlint
-npm test              # Vitest: score parity + store behavior
+npm test              # Vitest: score parity, store, plan, notes, theme
 cd server && npm test # server node:test suite
 npm run build         # production bundle
 ```

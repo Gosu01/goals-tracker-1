@@ -30,14 +30,14 @@ export const chipTones = {
     border: "1px solid var(--color-accent)",
   },
   warn: {
-    background: "rgba(156,100,16,0.10)",
+    background: "rgba(var(--gold-rgb), 0.10)",
     color: "var(--color-gold)",
-    border: "1px solid rgba(156,100,16,0.26)",
+    border: "1px solid rgba(var(--gold-rgb), 0.26)",
   },
 };
 
 export const ghostBtn = {
   border: "1px solid var(--color-border-subtle)",
   color: "var(--color-text-secondary)",
-  background: "rgba(255,255,255,0.5)",
+  background: "rgba(var(--glass-rgb), 0.5)",
 };

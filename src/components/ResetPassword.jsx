@@ -3,6 +3,7 @@ import { api } from "../lib/api";
 import Brand from "./Brand";
 import { Btn, Field, Input } from "./ui";
 import { IconEye, IconEyeOff } from "./Icons";
+import ThemeToggle from "./ThemeToggle";
 
 const emailOk = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || "").trim());
 
@@ -85,6 +86,10 @@ export default function ResetPassword({ mode = "forgot", token: initialToken = "
         <div className="bg-orb orb-periwinkle" />
       </div>
 
+      <div className="fixed top-4 right-4 z-50">
+        <ThemeToggle />
+      </div>
+
       <div className="relative w-full max-w-[420px]">
         <div className="card p-6">
           <Brand size="md" />
@@ -101,7 +106,7 @@ export default function ResetPassword({ mode = "forgot", token: initialToken = "
               {sent ? (
                 <div
                   className="rounded-xl p-4 text-sm leading-relaxed"
-                  style={{ background: "var(--color-accent-muted)", border: "1px solid rgba(11,124,115,0.24)", color: "var(--color-accent)" }}
+                  style={{ background: "var(--color-accent-muted)", border: "1px solid rgba(var(--accent-rgb), 0.24)", color: "var(--color-accent)" }}
                   role="status"
                 >
                   If this email has an account, we sent a reset link. It expires in one hour.

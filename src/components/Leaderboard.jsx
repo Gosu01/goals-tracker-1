@@ -39,12 +39,12 @@ export default function Leaderboard({ onClose }) {
   const entries = state.entries || [];
 
   const rankTone = (rank) =>
-    rank === 1 ? "#9C6410" : rank === 2 ? "#5F6E78" : rank === 3 ? "#A85A28" : "var(--color-text-tertiary)";
+    rank === 1 ? "var(--color-gold)" : rank === 2 ? "var(--color-grey)" : rank === 3 ? "var(--color-orange)" : "var(--color-text-tertiary)";
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: "rgba(16,44,38,0.28)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }}
+      style={{ background: "var(--scrim)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }}
       onClick={onClose}
     >
       <div

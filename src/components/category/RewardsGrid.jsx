@@ -225,7 +225,7 @@ function RewardEditForm({ category, initial, onSubmit, onCancel }) {
       </div>
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onCancel} className="text-xs px-3 py-1.5 rounded-lg text-muted">Cancel</button>
-        <button type="submit" className="text-xs px-3 py-1.5 rounded-lg font-semibold" style={{ background: ACCENT, color: "#FFFFFF" }}>
+        <button type="submit" className="text-xs px-3 py-1.5 rounded-lg font-semibold" style={{ background: ACCENT, color: "var(--color-on-accent)" }}>
           {initial ? "Save" : "Add reward"}
         </button>
       </div>
@@ -270,7 +270,7 @@ export default function RewardsGrid({ category, rewards, onClaim, onUnclaim, onA
                     style={{
                       background: "var(--color-sunken)",
                       borderColor: r.claimed
-                        ? "rgba(11,124,115,0.45)"
+                        ? "rgba(var(--accent-rgb), 0.45)"
                         : unlocked
                         ? "rgba(24,121,78,0.36)"
                         : "var(--color-border-subtle)",
@@ -322,7 +322,7 @@ export default function RewardsGrid({ category, rewards, onClaim, onUnclaim, onA
                         <div className="flex justify-between items-center gap-1.5">
                           <div className="flex items-center gap-1.5 min-w-0">
                             {r.price != null && (
-                              <span className="text-[11px] font-bold shrink-0 rounded-full px-2 py-0.5" style={{ background: "rgba(184,86,22,0.10)", color: "#A34B12" }}>
+                              <span className="text-[11px] font-bold shrink-0 rounded-full px-2 py-0.5" style={{ background: "rgba(var(--orange-rgb), 0.10)", color: "var(--color-orange)" }}>
                                 ${Math.round(r.price)}
                               </span>
                             )}
@@ -346,8 +346,8 @@ export default function RewardsGrid({ category, rewards, onClaim, onUnclaim, onA
                               r.claimed
                                 ? { background: "rgba(24,121,78,0.10)", color: "var(--color-success)", border: "1px solid rgba(24,121,78,0.28)", cursor: "default" }
                                 : unlocked
-                                ? { background: "var(--color-accent-muted)", color: "var(--color-accent)", border: "1px solid rgba(11,124,115,0.28)" }
-                                : { background: "rgba(180,35,79,0.09)", color: "var(--color-danger)", border: "1px solid rgba(180,35,79,0.24)", opacity: 0.7 }
+                                ? { background: "var(--color-accent-muted)", color: "var(--color-accent)", border: "1px solid rgba(var(--accent-rgb), 0.28)" }
+                                : { background: "rgba(var(--danger-rgb), 0.09)", color: "var(--color-danger)", border: "1px solid rgba(var(--danger-rgb), 0.24)", opacity: 0.7 }
                             }
                           >
                             {r.claimed ? "Claimed" : unlocked ? "Claim" : "Locked"}

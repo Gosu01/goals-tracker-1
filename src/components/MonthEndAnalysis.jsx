@@ -19,7 +19,7 @@ function Section({ title, status, color, items }) {
       </div>
       <ul className="space-y-1">
         {items.map((it, i) => (
-          <li key={i} className="flex items-center gap-2 text-xs px-2.5 py-1.5 rounded-lg" style={{ background: "rgba(16,44,38,0.04)" }}>
+          <li key={i} className="flex items-center gap-2 text-xs px-2.5 py-1.5 rounded-lg" style={{ background: "rgba(var(--tint-rgb), 0.04)" }}>
             <span className="font-medium text-heading truncate">{it.name}</span>
             <span className="text-[10px] text-text-tertiary">· {it.cat}</span>
             <span className="ml-auto text-[10px] font-mono font-semibold" style={{ color }}>{Math.round(it.pct)}%</span>
@@ -67,7 +67,7 @@ export default function MonthEndAnalysis({ cats, onClose }) {
   const { good, bad, doingWell, needsWork } = getAnalysis(cats);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "rgba(16,44,38,0.28)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }} onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "var(--scrim)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }} onClick={onClose}>
       <div
         ref={panelRef}
         role="dialog"
@@ -76,9 +76,9 @@ export default function MonthEndAnalysis({ cats, onClose }) {
         tabIndex={-1}
         className="modal-panel w-full max-w-sm rounded-[26px] p-5"
         style={{
-          background: "linear-gradient(145deg, rgba(255,255,255,0.98), rgba(247,252,250,0.94))",
-          border: "1px solid rgba(255,255,255,0.9)",
-          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.98), 0 0 0 1px rgba(16,44,38,0.06), 0 32px 72px -28px rgba(16,44,38,0.42)",
+          background: "linear-gradient(145deg, rgba(var(--glass-rgb), 0.98), rgba(var(--glass-rgb), 0.94))",
+          border: "1px solid rgba(var(--edge-rgb), 0.9)",
+          boxShadow: "inset 0 1px 0 rgba(var(--edge-rgb), 0.98), 0 0 0 1px rgba(var(--shadow-rgb), 0.06), 0 32px 72px -28px rgba(var(--shadow-rgb), 0.42)",
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -94,10 +94,10 @@ export default function MonthEndAnalysis({ cats, onClose }) {
         )}
 
         <div className="max-h-72 overflow-y-auto scrollbar-thin">
-          <Section title="Killing it" status="good" color="#0B7C73" items={good} />
-          <Section title="Doing well" status="doingWell" color="#2B6F96" items={doingWell} />
-          <Section title="Needs work" status="needsWork" color="#A34B12" items={needsWork} />
-          <Section title="Slipping" status="bad" color="#B4234F" items={bad} />
+          <Section title="Killing it" status="good" color="var(--chart-accent)" items={good} />
+          <Section title="Doing well" status="doingWell" color="var(--color-accent-2)" items={doingWell} />
+          <Section title="Needs work" status="needsWork" color="var(--color-orange)" items={needsWork} />
+          <Section title="Slipping" status="bad" color="var(--chart-danger)" items={bad} />
         </div>
       </div>
     </div>

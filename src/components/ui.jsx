@@ -30,23 +30,23 @@ export function Btn({
   const styles = {
     primary: {
       background: "var(--color-accent)",
-      color: "#FFFFFF",
-      boxShadow: "inset 0 1px 0 rgba(255,255,255,0.22), 0 8px 18px -8px rgba(11,124,115,0.55)",
+      color: "var(--color-on-accent)",
+      boxShadow: "inset 0 1px 0 rgba(var(--edge-rgb), 0.22), 0 8px 18px -8px rgba(var(--accent-rgb), 0.55)",
     },
     secondary: {
-      background: "rgba(255,255,255,0.58)",
+      background: "rgba(var(--glass-rgb), 0.58)",
       color: "var(--color-text-primary)",
       border: "1px solid var(--color-border-active)",
-      boxShadow: "inset 0 1px 0 rgba(255,255,255,0.9)",
+      boxShadow: "inset 0 1px 0 rgba(var(--edge-rgb), 0.9)",
     },
     ghost: {
       background: "transparent",
       color: "var(--color-text-secondary)",
     },
     danger: {
-      background: "rgba(180,35,79,0.07)",
+      background: "rgba(var(--danger-rgb), 0.07)",
       color: "var(--color-danger)",
-      border: "1px solid rgba(180,35,79,0.32)",
+      border: "1px solid rgba(var(--danger-rgb), 0.32)",
     },
   };
   return (
@@ -104,9 +104,9 @@ export function Input({ id, value, onChange, placeholder, type = "text", autoCom
       onChange={(e) => onChange?.(e.target.value)}
       className={`w-full text-heading text-sm rounded-xl px-3.5 py-2.5 outline-none transition-colors ${className}`}
       style={{
-        background: "rgba(255,255,255,0.72)",
+        background: "rgba(var(--glass-rgb), 0.72)",
         border: "1px solid var(--color-border-subtle)",
-        boxShadow: "inset 0 1px 2px rgba(16,44,38,0.05), inset 0 1px 0 rgba(255,255,255,0.7)",
+        boxShadow: "inset 0 1px 2px rgba(var(--shadow-rgb), 0.05), inset 0 1px 0 rgba(var(--edge-rgb), 0.7)",
       }}
       {...rest}
     />
@@ -121,9 +121,9 @@ export function Select({ id, value, onChange, children, className = "" }) {
       onChange={(e) => onChange?.(e.target.value)}
       className={`w-full text-heading text-sm rounded-xl px-3.5 py-2.5 outline-none ${className}`}
       style={{
-        background: "rgba(255,255,255,0.72)",
+        background: "rgba(var(--glass-rgb), 0.72)",
         border: "1px solid var(--color-border-subtle)",
-        boxShadow: "inset 0 1px 2px rgba(16,44,38,0.05), inset 0 1px 0 rgba(255,255,255,0.7)",
+        boxShadow: "inset 0 1px 2px rgba(var(--shadow-rgb), 0.05), inset 0 1px 0 rgba(var(--edge-rgb), 0.7)",
       }}
     >
       {children}
@@ -158,7 +158,7 @@ export function Toggle({ checked, onChange, label, hint, id }) {
           style={{
             left: checked ? 25 : 3,
             background: "#FFFFFF",
-            boxShadow: "0 1px 3px rgba(16,44,38,0.30)",
+            boxShadow: "0 1px 3px rgba(var(--shadow-rgb), 0.30)",
             transition: "left 0.18s ease, background 0.18s ease",
           }}
         />
@@ -185,8 +185,8 @@ export function Toaster() {
 
   const tone =
     item.tone === "error"
-      ? { color: "var(--color-danger)", border: "rgba(180,35,79,0.32)" }
-      : { color: "var(--color-accent)", border: "rgba(11,124,115,0.28)" };
+      ? { color: "var(--color-danger)", border: "rgba(var(--danger-rgb), 0.32)" }
+      : { color: "var(--color-accent)", border: "rgba(var(--accent-rgb), 0.28)" };
 
   return createPortal(
     <div
@@ -201,7 +201,7 @@ export function Toaster() {
           background: "var(--color-elevated)",
           color: tone.color,
           border: `1px solid ${tone.border}`,
-          boxShadow: "0 12px 34px -12px rgba(16,44,38,0.35)",
+          boxShadow: "0 12px 34px -12px rgba(var(--shadow-rgb), 0.35)",
         }}
       >
         {item.message}

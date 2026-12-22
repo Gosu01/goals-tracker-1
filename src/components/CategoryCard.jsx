@@ -91,7 +91,7 @@ function ActionRow({ item, color, onUpdate, onFieldChange, onDelete, onIncrement
                 className="cursor-pointer select-none text-xs font-semibold px-2.5 py-1 rounded-full"
                 style={done
                   ? { background: "var(--color-accent-muted)", color: "var(--color-accent)" }
-                  : { background: "rgba(16,44,38,0.06)", color: "var(--color-text-tertiary)" }}
+                  : { background: "rgba(var(--tint-rgb), 0.06)", color: "var(--color-text-tertiary)" }}
                 title="Tap to toggle"
               >
                 {done ? "Done" : "Not done"}
@@ -174,7 +174,7 @@ function TaskMenu({ item, onFieldChange, done, onMarkDone, onReset, bump }) {
   return (
     <span
       className="absolute z-20 right-6 top-9 flex flex-col gap-1 rounded-lg px-2 py-2 text-[11px]"
-      style={{ background: "rgba(255,255,255,0.97)", border: "1px solid var(--color-border-subtle)", boxShadow: "0 12px 30px -12px rgba(16,44,38,0.32), 0 0 0 1px rgba(16,44,38,0.05)" }}
+      style={{ background: "rgba(var(--edge-rgb), 0.97)", border: "1px solid var(--color-border-subtle)", boxShadow: "0 12px 30px -12px rgba(var(--shadow-rgb), 0.32), 0 0 0 1px rgba(var(--shadow-rgb), 0.05)" }}
       onClick={(e) => e.stopPropagation()}
     >
       <span className="flex items-center justify-between gap-2 px-1">
@@ -283,7 +283,7 @@ function ResultRow({ item, color, onUpdate, onFieldChange, onDelete, onIncrement
           </span>
           <span
             className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold shrink-0 inline-flex items-center gap-0.5"
-            style={{ background: "rgba(184,86,22,0.10)", color: "#A34B12" }}
+            style={{ background: "rgba(var(--orange-rgb), 0.10)", color: "var(--color-orange)" }}
             title={editable ? "Click to edit weight" : undefined}
           >
             {editable ? (
@@ -298,7 +298,7 @@ function ResultRow({ item, color, onUpdate, onFieldChange, onDelete, onIncrement
               className="cursor-pointer select-none text-xs font-semibold px-2.5 py-1 rounded-full"
               style={done
                 ? { background: "var(--color-accent-muted)", color: "var(--color-accent)" }
-                : { background: "rgba(16,44,38,0.06)", color: "var(--color-text-tertiary)" }}
+                : { background: "rgba(var(--tint-rgb), 0.06)", color: "var(--color-text-tertiary)" }}
               title="Tap to toggle"
             >
               {done ? "Done" : "Not done"}
@@ -380,7 +380,7 @@ function ResultMenu({ item, onFieldChange, done, onMarkDone, onReset, bump, isCh
   return (
     <span
       className="absolute z-20 right-6 top-9 flex flex-col gap-1 rounded-lg px-2 py-2 text-[11px]"
-      style={{ background: "rgba(255,255,255,0.97)", border: "1px solid var(--color-border-subtle)", boxShadow: "0 12px 30px -12px rgba(16,44,38,0.32), 0 0 0 1px rgba(16,44,38,0.05)" }}
+      style={{ background: "rgba(var(--edge-rgb), 0.97)", border: "1px solid var(--color-border-subtle)", boxShadow: "0 12px 30px -12px rgba(var(--shadow-rgb), 0.32), 0 0 0 1px rgba(var(--shadow-rgb), 0.05)" }}
       onClick={(e) => e.stopPropagation()}
     >
       <button onClick={onToggleType} className="stepper-opt" style={{ color: "var(--color-accent)" }}>
@@ -655,7 +655,7 @@ function AddForm({ type, onAdd, onCancel }) {
           <span className="drag-handle shrink-0 cursor-grab text-text-tertiary select-none" title="Drag to reorder" style={{ marginRight: 4 }}>⠿</span>
         )}
         <div className="flex flex-wrap items-center gap-2.5 min-w-0 flex-1">
-          <span className="w-3 h-3 rounded-full shrink-0" style={{ background: headerSwatch, boxShadow: "inset 0 0 0 1px rgba(16,44,38,0.18)" }} />
+          <span className="w-3 h-3 rounded-full shrink-0" style={{ background: headerSwatch, boxShadow: "inset 0 0 0 1px rgba(var(--tint-rgb), 0.18)" }} />
           {editName ? (
             <input
               autoFocus
@@ -689,7 +689,7 @@ function AddForm({ type, onAdd, onCancel }) {
               {colorOpen && (
                 <span
                   className="absolute left-0 top-4 z-30 flex gap-1.5 rounded-lg px-2 py-1.5"
-                  style={{ background: "rgba(255,255,255,0.97)", border: "1px solid var(--color-border-subtle)", boxShadow: "0 12px 30px -12px rgba(16,44,38,0.32), 0 0 0 1px rgba(16,44,38,0.05)" }}
+                  style={{ background: "rgba(var(--edge-rgb), 0.97)", border: "1px solid var(--color-border-subtle)", boxShadow: "0 12px 30px -12px rgba(var(--shadow-rgb), 0.32), 0 0 0 1px rgba(var(--shadow-rgb), 0.05)" }}
                   onClick={(e) => e.stopPropagation()}
                 >
                   {Object.entries(CATEGORY_COLORS).map(([key, c]) => (
@@ -718,9 +718,9 @@ function AddForm({ type, onAdd, onCancel }) {
               title={category.fullWidth ? "Switch to half width" : "Switch to full width"}
               className="text-[10px] px-1.5 py-0.5 rounded cursor-pointer transition-opacity"
               style={{
-                background: category.fullWidth ? "rgba(11,124,115,0.11)" : "rgba(16,44,38,0.05)",
+                background: category.fullWidth ? "rgba(var(--accent-rgb), 0.11)" : "rgba(var(--tint-rgb), 0.05)",
                 color: category.fullWidth ? "var(--color-accent)" : "var(--color-text-tertiary)",
-                border: "1px solid " + (category.fullWidth ? "rgba(11,124,115,0.26)" : "var(--color-border-subtle)")
+                border: "1px solid " + (category.fullWidth ? "rgba(var(--accent-rgb), 0.26)" : "var(--color-border-subtle)")
               }}
             >
               {category.fullWidth ? "↔ Full" : "↔ Half"}
@@ -775,7 +775,7 @@ function AddForm({ type, onAdd, onCancel }) {
         <div className="px-4 pb-3" aria-label={`${pct} percent done, expected ${Math.round(expectedPace)} percent`}>
           <div
             className="w-full relative"
-            style={{ height: 1, background: "rgba(16,44,38,0.12)" }}
+            style={{ height: 1, background: "rgba(var(--tint-rgb), 0.12)" }}
           >
             <div
               className="absolute top-0 left-0"
@@ -801,7 +801,7 @@ function AddForm({ type, onAdd, onCancel }) {
                 background: "var(--color-text-primary)",
                 transform: "translate(-50%, -50%)",
                 top: "50%",
-                boxShadow: "0 1px 2px rgba(16,44,38,0.18)",
+                boxShadow: "0 1px 2px rgba(var(--shadow-rgb), 0.18)",
               }}
               title={`Where you should be today: ${Math.round(expectedPace)}%`}
             />

@@ -23,7 +23,7 @@ export default function Avatar({ onClick, showStreak = true }) {
           style={{
             background: "var(--color-accent-muted)",
             color: "var(--color-accent)",
-            border: "1px solid rgba(11,124,115,0.22)",
+            border: "1px solid rgba(var(--accent-rgb), 0.22)",
           }}
           title={`${streak}-day streak`}
         >
@@ -46,7 +46,7 @@ export default function Avatar({ onClick, showStreak = true }) {
           color: "var(--color-accent)",
           fontWeight: 700,
           fontSize: 13,
-          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.7), 0 4px 10px -4px rgba(11,124,115,0.30)",
+          boxShadow: "inset 0 1px 0 rgba(var(--edge-rgb), 0.7), 0 4px 10px -4px rgba(var(--accent-rgb), 0.30)",
         }}
       >
         {initialOf(isGuest ? { name: "Guest" } : user)}

@@ -256,12 +256,12 @@ export default function PlanPage({ categories, onBack }) {
                   right: 0,
                   height: 3,
                   top: -1.5,
-                  borderTop: "1.5px solid rgba(180,35,79,0.9)",
-                  borderBottom: "1.5px solid rgba(180,35,79,0.9)",
-                  background: "rgba(180,35,79,0.10)",
+                  borderTop: "1.5px solid rgba(var(--danger-rgb), 0.9)",
+                  borderBottom: "1.5px solid rgba(var(--danger-rgb), 0.9)",
+                  background: "rgba(var(--danger-rgb), 0.10)",
                   backdropFilter: "blur(2px)",
                   WebkitBackdropFilter: "blur(2px)",
-                  boxShadow: "0 2px 8px rgba(180,35,79,0.18)",
+                  boxShadow: "0 2px 8px rgba(var(--danger-rgb), 0.18)",
                 }}
               />
               <span
@@ -272,11 +272,11 @@ export default function PlanPage({ categories, onBack }) {
                   fontSize: 9,
                   fontWeight: 700,
                   fontFamily: "var(--font-mono)",
-                  color: "#B4234F",
-                  background: "rgba(255,255,255,0.90)",
+                  color: "var(--color-danger)",
+                  background: "rgba(var(--glass-rgb), 0.90)",
                   backdropFilter: "blur(4px)",
                   WebkitBackdropFilter: "blur(4px)",
-                  border: "1px solid rgba(180,35,79,0.42)",
+                  border: "1px solid rgba(var(--danger-rgb), 0.42)",
                   borderRadius: 5,
                   padding: "1px 5px",
                   letterSpacing: "0.05em",
@@ -322,14 +322,14 @@ export default function PlanPage({ categories, onBack }) {
                 <span className="ml-auto shrink-0 flex items-center gap-0.5">
                   <button
                     onClick={() => openEditFor(row)}
-                    className="text-text-secondary hover:text-heading text-[10px] leading-none px-0.5 rounded hover:bg-white/70"
+                    className="text-text-secondary hover:text-heading text-[10px] leading-none px-0.5 rounded hover:bg-elevated"
                     aria-label={`Edit ${row.label}`}
                   >
                     <IconPencil size={11} />
                   </button>
                   <button
                     onClick={() => removeSlot(row.id)}
-                    className="text-text-secondary hover:text-heading text-[10px] leading-none px-0.5 rounded hover:bg-white/70"
+                    className="text-text-secondary hover:text-heading text-[10px] leading-none px-0.5 rounded hover:bg-elevated"
                     aria-label={`Remove ${row.label}`}
                   >
                     ×
@@ -406,7 +406,7 @@ export default function PlanPage({ categories, onBack }) {
 
   const controlBtn = { border: "1px solid var(--color-border-subtle)", color: "var(--color-text-secondary)" };
 
-  const selectCls = "bg-white/70 border border-border-subtle rounded-lg px-2.5 py-1.5 text-xs text-heading outline-none";
+  const selectCls = "bg-elevated border border-border-subtle rounded-lg px-2.5 py-1.5 text-xs text-heading outline-none";
 
   return (
     <div className="page-container py-4 flex flex-col gap-4">
@@ -444,7 +444,7 @@ export default function PlanPage({ categories, onBack }) {
             } else openFormFor(dayKey(anchor));
           }}
           className="nav-btn nav-btn-primary ml-auto"
-          style={formOpen ? { background: "var(--color-sunken)", color: "var(--color-text-tertiary)", border: "1px solid var(--color-border-subtle)" } : { background: "var(--color-accent)", color: "#FFFFFF" }}
+          style={formOpen ? { background: "var(--color-sunken)", color: "var(--color-text-tertiary)", border: "1px solid var(--color-border-subtle)" } : { background: "var(--color-accent)", color: "var(--color-on-accent)" }}
         >
           {formOpen ? "Cancel" : "+ Add task"}
         </button>
@@ -513,7 +513,7 @@ export default function PlanPage({ categories, onBack }) {
                         aria-pressed={on}
                         className="rounded-md px-2 py-1 text-[11px] font-semibold"
                         style={{
-                          background: on ? "var(--color-accent)" : "rgba(16,44,38,0.06)",
+                          background: on ? "var(--color-accent)" : "rgba(var(--tint-rgb), 0.06)",
                           color: on ? "#FFFFFF" : "var(--color-text-secondary)",
                         }}
                       >
@@ -544,7 +544,7 @@ export default function PlanPage({ categories, onBack }) {
                         height: 18,
                         background: c,
                         cursor: "pointer",
-                        border: active ? "2px solid #FFFFFF" : "2px solid rgba(16,44,38,0.18)",
+                        border: active ? "2px solid #FFFFFF" : "2px solid rgba(var(--tint-rgb), 0.18)",
                         boxShadow: active ? "0 0 0 2px var(--color-accent)" : "none",
                       }}
                     />
@@ -566,7 +566,7 @@ export default function PlanPage({ categories, onBack }) {
           </label>
           {err && <div className="text-xs text-danger">{err}</div>}
           <div className="flex gap-2">
-            <button onClick={submit} className="nav-btn nav-btn-primary" style={{ background: "var(--color-accent)", color: "#FFFFFF" }}>
+            <button onClick={submit} className="nav-btn nav-btn-primary" style={{ background: "var(--color-accent)", color: "var(--color-on-accent)" }}>
               {editingId ? "Save changes" : "Add to schedule"}
             </button>
             {editingId && (
@@ -600,10 +600,10 @@ export default function PlanPage({ categories, onBack }) {
                   onClick={() => { setAnchor(date); setMode("day"); }}
                   className="rounded-lg min-h-[52px] flex flex-col items-center justify-start pt-1.5 transition-colors overflow-hidden"
                   style={{
-                    background: inMonth ? "rgba(255,255,255,0.54)" : "transparent",
+                    background: inMonth ? "rgba(var(--glass-rgb), 0.54)" : "transparent",
                     opacity: inMonth ? 1 : 0.35,
                     border: isToday ? "1px solid var(--color-accent)" : "1px solid var(--color-border-subtle)",
-                    boxShadow: isToday ? "0 4px 12px -4px rgba(11,124,115,0.32)" : undefined,
+                    boxShadow: isToday ? "0 4px 12px -4px rgba(var(--accent-rgb), 0.32)" : undefined,
                   }}
                 >
                   <span className="text-[11px] font-mono" style={{ color: inMonth ? "var(--color-text-primary)" : "var(--color-text-tertiary)" }}>
@@ -674,8 +674,8 @@ export default function PlanPage({ categories, onBack }) {
       )}
 
       <div className="flex flex-wrap items-center gap-3 text-[10px] text-text-tertiary">
-        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full" style={{ background: "#0B7C73" }} /> Action</span>
-        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full" style={{ background: "#2B6F96" }} /> Result</span>
+        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full" style={{ background: "var(--color-accent)" }} /> Action</span>
+        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full" style={{ background: "var(--color-accent-2)" }} /> Result</span>
         <span className="ml-auto">{schedule.length} scheduled task{schedule.length === 1 ? "" : "s"} stored on this device</span>
       </div>
     </div>

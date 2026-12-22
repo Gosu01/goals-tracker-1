@@ -384,10 +384,10 @@ export default function Notes() {
           onClick={() => setOpen(true)}
           className="flex items-center gap-2 px-4 py-3 rounded-full font-bold text-sm"
           style={{
-            background: "linear-gradient(145deg, rgba(255,255,255,0.92), rgba(247,252,250,0.82))",
+            background: "linear-gradient(145deg, rgba(var(--glass-rgb), 0.92), rgba(var(--glass-rgb), 0.82))",
             color: "var(--color-accent)",
-            border: "1px solid rgba(255,255,255,0.9)",
-            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.96), 0 0 0 1px rgba(16,44,38,0.07), 0 10px 26px -12px rgba(16,44,38,0.32)",
+            border: "1px solid rgba(var(--edge-rgb), 0.9)",
+            boxShadow: "inset 0 1px 0 rgba(var(--edge-rgb), 0.96), 0 0 0 1px rgba(var(--shadow-rgb), 0.07), 0 10px 26px -12px rgba(var(--shadow-rgb), 0.32)",
           }}
           aria-label="Open checklist"
           title="Checklist"
@@ -400,7 +400,7 @@ export default function Notes() {
           {notes.length > 0 && (
             <span
               className="fab-notes-count grid place-items-center min-w-[20px] h-5 px-1 rounded-full text-[11px] font-bold"
-              style={{ background: "var(--color-accent)", color: "#FFFFFF" }}
+              style={{ background: "var(--color-accent)", color: "var(--color-on-accent)" }}
             >
               {doneCount}/{notes.length}
             </span>
@@ -411,7 +411,7 @@ export default function Notes() {
       {open && (
         <div
           className="notes-backdrop-in fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4"
-          style={{ background: "rgba(16,44,38,0.30)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }}
+          style={{ background: "var(--scrim)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }}
           {...backdrop}
         >
           <div
@@ -422,9 +422,9 @@ export default function Notes() {
             tabIndex={-1}
             className="notes-pop w-full max-w-[540px] max-h-[min(86%,760px)] sm:max-h-[84%] flex flex-col rounded-2xl overflow-hidden"
             style={{
-              border: "1px solid rgba(255,255,255,0.9)",
+              border: "1px solid rgba(var(--edge-rgb), 0.9)",
               boxShadow:
-                "inset 0 1px 0 rgba(255,255,255,0.98), 0 0 0 1px rgba(16,44,38,0.06), 0 34px 80px -30px rgba(16,44,38,0.42)",
+                "inset 0 1px 0 rgba(var(--edge-rgb), 0.98), 0 0 0 1px rgba(var(--tint-rgb), 0.06), 0 34px 80px -30px rgba(var(--tint-rgb), 0.42)",
             }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -432,12 +432,12 @@ export default function Notes() {
             <div
               className="relative flex items-center justify-between gap-3 px-5 py-3"
               style={{
-                background: "linear-gradient(180deg, rgba(255,255,255,0.88), rgba(247,252,250,0.78))",
+                background: "linear-gradient(180deg, rgba(var(--glass-rgb), 0.88), rgba(var(--glass-rgb), 0.78))",
                 backdropFilter: "blur(18px) saturate(1.4)",
                 WebkitBackdropFilter: "blur(18px) saturate(1.4)",
                 borderBottom: "1px solid var(--color-border-subtle)",
                 boxShadow:
-                  "inset 0 1px 0 rgba(255,255,255,0.96), 0 8px 18px -14px rgba(16,44,38,0.28)",
+                  "inset 0 1px 0 rgba(var(--edge-rgb), 0.96), 0 8px 18px -14px rgba(var(--tint-rgb), 0.28)",
               }}
             >
               <div className="flex items-center gap-2.5 min-w-0">
@@ -446,7 +446,7 @@ export default function Notes() {
                   style={{
                     background: "var(--color-accent-muted)",
                     color: "var(--color-accent)",
-                    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.7)",
+                    boxShadow: "inset 0 1px 0 rgba(var(--edge-rgb), 0.7)",
                   }}
                   aria-hidden="true"
                 >
@@ -482,9 +482,9 @@ export default function Notes() {
                   title={view === "days" ? "Back to today's checklist" : "Saved days history"}
                   className="grid place-items-center w-7 h-7 rounded-lg cursor-pointer transition-colors"
                   style={{
-                    color: view === "days" ? "#FFFFFF" : "var(--color-accent)",
+                    color: view === "days" ? "var(--color-on-accent)" : "var(--color-accent)",
                     background: view === "days" ? "var(--color-accent)" : "var(--color-sunken)",
-                    boxShadow: view === "days" ? "0 4px 10px -4px rgba(11,124,115,0.42)" : "none",
+                    boxShadow: view === "days" ? "0 4px 10px -4px rgba(var(--accent-rgb), 0.42)" : "none",
                   }}
                 >
                   {view === "days" ? (
@@ -515,9 +515,9 @@ export default function Notes() {
                     title={editMode ? "Exit edit mode" : "Edit tasks"}
                     className="grid place-items-center w-7 h-7 rounded-lg cursor-pointer transition-colors"
                     style={{
-                      color: editMode ? "#FFFFFF" : "var(--color-accent)",
+                      color: editMode ? "var(--color-on-accent)" : "var(--color-accent)",
                       background: editMode ? "var(--color-accent)" : "var(--color-sunken)",
-                      boxShadow: editMode ? "0 4px 10px -4px rgba(11,124,115,0.42)" : "none",
+                      boxShadow: editMode ? "0 4px 10px -4px rgba(var(--accent-rgb), 0.42)" : "none",
                     }}
                   >
                     {editMode ? (
@@ -543,14 +543,14 @@ export default function Notes() {
               <span
                 aria-hidden="true"
                 className="absolute left-5 right-5 bottom-0 h-px"
-                style={{ background: "linear-gradient(90deg, transparent, rgba(11,124,115,0.35), transparent)" }}
+                style={{ background: "linear-gradient(90deg, transparent, rgba(var(--accent-rgb), 0.35), transparent)" }}
               />
             </div>
 
             {/* The paper — ruled lines, red margin, one per task line */}
             {view === "days" ? (
               <div
-                className="flex-1 overflow-y-auto"
+                className="notes-days flex-1 overflow-y-auto"
                 style={{
                   background: "linear-gradient(180deg, #FBFDFC, #F4F9F7)",
                   padding: 16,
@@ -589,7 +589,7 @@ export default function Notes() {
                           isFuture
                             ? "text-text-tertiary/50 cursor-default"
                             : "text-heading hover:bg-accent-muted cursor-pointer"
-                        } ${isSel ? "bg-accent text-white font-semibold" : isToday ? "ring-1 ring-accent" : ""}`}
+                        } ${isSel ? "bg-accent text-on-accent font-semibold" : isToday ? "ring-1 ring-accent" : ""}`}
                         title={isFuture ? dayLabel(key) : saved ? `Open ${dayLabel(key)}` : `Look at ${dayLabel(key)}`}
                       >
                         <span>{d}</span>
@@ -796,12 +796,12 @@ export default function Notes() {
             <div
               className="px-5 py-3 flex items-center gap-2"
               style={{
-                background: "linear-gradient(180deg, rgba(255,255,255,0.86), rgba(247,252,250,0.94))",
+                background: "linear-gradient(180deg, rgba(var(--glass-rgb), 0.86), rgba(var(--glass-rgb), 0.94))",
                 backdropFilter: "blur(18px) saturate(1.4)",
                 WebkitBackdropFilter: "blur(18px) saturate(1.4)",
                 borderTop: "1px solid var(--color-border-subtle)",
                 boxShadow:
-                  "inset 0 1px 0 rgba(255,255,255,0.92), 0 -8px 18px -14px rgba(16,44,38,0.24)",
+                  "inset 0 1px 0 rgba(var(--edge-rgb), 0.92), 0 -8px 18px -14px rgba(var(--tint-rgb), 0.24)",
               }}
             >
               <input
@@ -814,15 +814,15 @@ export default function Notes() {
                 placeholder="Write a task… press Enter"
                 className="flex-1 text-heading text-sm rounded-xl px-3 py-2 outline-none min-w-0"
                 style={{
-                  background: "rgba(255,255,255,0.74)",
+                  background: "rgba(var(--glass-rgb), 0.74)",
                   border: "1px solid var(--color-border-subtle)",
-                  boxShadow: "inset 0 1px 2px rgba(16,44,38,0.05)",
+                  boxShadow: "inset 0 1px 2px rgba(var(--shadow-rgb), 0.05)",
                 }}
               />
               <button
                 onClick={addNote}
                 className="btn-lift h-9 px-4 rounded-xl font-bold text-sm shrink-0 cursor-pointer"
-                style={{ background: "var(--color-accent)", color: "#FFFFFF" }}
+                style={{ background: "var(--color-accent)", color: "var(--color-on-accent)" }}
               >
                 Add
               </button>

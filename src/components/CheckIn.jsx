@@ -43,10 +43,10 @@ export default function CheckIn({ categories, onIncrement, onDecrement, onResult
           title="Back to top"
           className="hidden sm:flex items-center justify-center rounded-full px-3 py-3 font-bold"
           style={{
-            background: "rgba(255,255,255,0.72)",
+            background: "rgba(var(--glass-rgb), 0.72)",
             color: "var(--color-text-secondary)",
             border: "1px solid var(--color-border-subtle)",
-            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.9), 0 8px 22px -10px rgba(16,44,38,0.34)",
+            boxShadow: "inset 0 1px 0 rgba(var(--edge-rgb), 0.9), 0 8px 22px -10px rgba(var(--shadow-rgb), 0.34)",
           }}
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -58,8 +58,8 @@ export default function CheckIn({ categories, onIncrement, onDecrement, onResult
           className="flex items-center gap-2 px-4 py-3 rounded-full font-bold text-sm"
           style={{
             background: "var(--color-accent)",
-            color: "#FFFFFF",
-            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.22), 0 10px 24px -8px rgba(11,124,115,0.55)",
+            color: "var(--color-on-accent)",
+            boxShadow: "inset 0 1px 0 rgba(var(--edge-rgb), 0.22), 0 10px 24px -8px rgba(var(--accent-rgb), 0.55)",
           }}
           aria-label="Open check-in"
         >
@@ -69,7 +69,7 @@ export default function CheckIn({ categories, onIncrement, onDecrement, onResult
           </svg>
           Check in
           {openCount > 0 && (
-            <span className="grid place-items-center min-w-[20px] h-5 px-1 rounded-full text-[11px] font-bold" style={{ background: "rgba(255,255,255,0.22)", color: "#FFFFFF" }}>
+            <span className="grid place-items-center min-w-[20px] h-5 px-1 rounded-full text-[11px] font-bold" style={{ background: "rgba(var(--glass-rgb), 0.22)", color: "#FFFFFF" }}>
               {openCount}
             </span>
           )}
@@ -79,7 +79,7 @@ export default function CheckIn({ categories, onIncrement, onDecrement, onResult
       {open && (
         <div
           className="checkin-backdrop fixed inset-0 z-50 flex items-end justify-center p-3 pb-0 sm:items-center sm:p-4"
-          style={{ background: "rgba(16,44,38,0.28)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }}
+          style={{ background: "var(--scrim)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }}
           {...backdrop}
         >
           <div
@@ -90,9 +90,9 @@ export default function CheckIn({ categories, onIncrement, onDecrement, onResult
             tabIndex={-1}
             className="modal-panel w-full max-w-[520px] max-h-[90%] sm:max-h-[84%] flex flex-col rounded-t-[26px] sm:rounded-[26px] overflow-hidden"
             style={{
-              background: "linear-gradient(145deg, rgba(255,255,255,0.97), rgba(247,252,250,0.92))",
-              border: "1px solid rgba(255,255,255,0.9)",
-              boxShadow: "inset 0 1px 0 rgba(255,255,255,0.98), 0 0 0 1px rgba(16,44,38,0.06), 0 32px 72px -28px rgba(16,44,38,0.42)",
+              background: "linear-gradient(145deg, rgba(var(--glass-rgb), 0.97), rgba(var(--glass-rgb), 0.92))",
+              border: "1px solid rgba(var(--edge-rgb), 0.9)",
+              boxShadow: "inset 0 1px 0 rgba(var(--edge-rgb), 0.98), 0 0 0 1px rgba(var(--shadow-rgb), 0.06), 0 32px 72px -28px rgba(var(--shadow-rgb), 0.42)",
             }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -127,7 +127,7 @@ export default function CheckIn({ categories, onIncrement, onDecrement, onResult
               <button
                 onClick={() => setOpen(false)}
                 className="w-full py-3 rounded-xl font-bold text-sm btn-lift"
-                style={{ background: "var(--color-accent)", color: "#FFFFFF" }}
+                style={{ background: "var(--color-accent)", color: "var(--color-on-accent)" }}
               >
                 Done
               </button>
@@ -159,7 +159,7 @@ function CheckInRow({ row, onIncrement, onDecrement, onResultToggle }) {
     return (
       <div
         className="flex items-center gap-2 rounded-xl p-1.5 cursor-pointer"
-        style={{ background: "rgba(255,255,255,0.56)", border: "1px solid var(--color-border-subtle)" }}
+        style={{ background: "rgba(var(--edge-rgb), 0.56)", border: "1px solid var(--color-border-subtle)" }}
         onClick={toggle}
       >
         <span
@@ -172,7 +172,7 @@ function CheckInRow({ row, onIncrement, onDecrement, onResultToggle }) {
         >
           {done && (
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
-              <path d="M5 13l4 4 10-10" stroke="#FFFFFF" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M5 13l4 4 10-10" stroke="currentColor" style={{ color: "var(--color-on-accent)" }} strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           )}
         </span>
@@ -196,7 +196,7 @@ function CheckInRow({ row, onIncrement, onDecrement, onResultToggle }) {
   if (type === "result" && isKg) {    return (
       <div
         className="flex items-center gap-2 rounded-xl p-1.5 cursor-pointer"
-        style={{ background: "rgba(255,255,255,0.56)", border: "1px solid var(--color-border-subtle)" }}
+        style={{ background: "rgba(var(--edge-rgb), 0.56)", border: "1px solid var(--color-border-subtle)" }}
         onClick={() => onResultToggle && onResultToggle(catId, idx, !done)}
       >
         <span
@@ -209,7 +209,7 @@ function CheckInRow({ row, onIncrement, onDecrement, onResultToggle }) {
         >
           {done && (
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
-              <path d="M5 13l4 4 10-10" stroke="#FFFFFF" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M5 13l4 4 10-10" stroke="currentColor" style={{ color: "var(--color-on-accent)" }} strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           )}
         </span>
@@ -232,7 +232,7 @@ function CheckInRow({ row, onIncrement, onDecrement, onResultToggle }) {
   return (
     <div
       className="flex items-center gap-2 rounded-xl p-1.5"
-      style={{ background: "rgba(255,255,255,0.56)", border: "1px solid var(--color-border-subtle)" }}
+      style={{ background: "rgba(var(--edge-rgb), 0.56)", border: "1px solid var(--color-border-subtle)" }}
     >
       <button
         onClick={() => onIncrement(catId, idx)}
@@ -241,7 +241,7 @@ function CheckInRow({ row, onIncrement, onDecrement, onResultToggle }) {
         <span className="relative grid place-items-center shrink-0" style={{ width: 28, height: 28, borderRadius: "50%" }}>
           {done && (
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" className="absolute">
-              <path d="M5 13l4 4 10-10" stroke="#FFFFFF" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M5 13l4 4 10-10" stroke="currentColor" style={{ color: "var(--color-on-accent)" }} strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           )}
           <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true" className="absolute" style={{ transform: "rotate(-90deg)" }}>

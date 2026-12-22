@@ -88,15 +88,15 @@ export default function MonthPicker() {
         className="flex items-center gap-2 px-3 py-1.5 rounded-full cursor-pointer transition-all btn-lift"
         style={{
           background: "var(--color-accent-muted)",
-          border: "1px solid rgba(11,124,115,0.20)",
-          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.55)",
+          border: "1px solid rgba(var(--accent-rgb), 0.20)",
+          boxShadow: "inset 0 1px 0 rgba(var(--edge-rgb), 0.55)",
         }}
         title="Choose your month"
       >
         <span className="text-xs font-bold text-heading tracking-wide">
           {viewedMonthName} {viewedYear}
         </span>
-        <span className="text-[10px] font-semibold text-accent px-2 py-0.5 rounded-full hidden sm:inline" style={{ background: "rgba(11,124,115,0.10)" }}>
+        <span className="text-[10px] font-semibold text-accent px-2 py-0.5 rounded-full hidden sm:inline" style={{ background: "rgba(var(--accent-rgb), 0.10)" }}>
           {daysTotal} days
         </span>
         <span className="text-text-tertiary text-xs" aria-hidden="true">▾</span>
@@ -106,15 +106,15 @@ export default function MonthPicker() {
         createPortal(
           <div
             className="fixed inset-0 z-50 flex items-center justify-center p-4"
-            style={{ background: "rgba(16,44,38,0.28)", backdropFilter: "blur(8px)" }}
+            style={{ background: "var(--scrim)", backdropFilter: "blur(8px)" }}
             onClick={() => setOpen(false)}
           >
           <div
             role="dialog"
             aria-modal="true"
             aria-label="Choose your month"
-            className="modal-panel relative w-full max-w-xs rounded-[24px] border border-white/80 bg-elevated p-4 shadow-2xl"
-            style={{ boxShadow: "inset 0 1px 0 rgba(255,255,255,0.96), 0 28px 64px -24px rgba(16,44,38,0.42)" }}
+            className="modal-panel relative w-full max-w-xs rounded-[24px] border border-border-subtle bg-elevated p-4 shadow-2xl"
+            style={{ boxShadow: "inset 0 1px 0 rgba(var(--edge-rgb), 0.96), 0 28px 64px -24px rgba(var(--shadow-rgb), 0.42)" }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-2">
@@ -141,7 +141,7 @@ export default function MonthPicker() {
                     key={key}
                     type="button"
                     onClick={() => selectMonth(i)}
-                    className={`relative rounded-lg px-2 py-2 text-xs text-left transition-colors ${isSel ? "bg-accent text-white font-semibold shadow-sm" : "text-muted hover:bg-navy-400 hover:text-heading"}`}
+                    className={`relative rounded-lg px-2 py-2 text-xs text-left transition-colors ${isSel ? "bg-accent text-on-accent font-semibold shadow-sm" : "text-muted hover:bg-navy-400 hover:text-heading"}`}
                   >
                     {m.slice(0, 3)}
                     {has && !isSel && (

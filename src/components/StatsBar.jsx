@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import { userData } from "../data/goals";
 import { aggregateResultsPct, computeOverallPct } from "../lib/score";
 
-const TRACK = "rgba(16, 44, 38, 0.10)"; // calm ring base on the frosted card
-const EXECUTION = "#B8325C"; // raspberry — execution series
-const DAYS = "#5B746E"; // slate teal — days
-const MONEY = "#9C6410"; // deep amber — money
-const RESULTS = "#B85616"; // burnt orange — results
-const EXPECTED = "#7E948F"; // small expected marker
+const TRACK = "rgba(var(--tint-rgb), 0.10)"; // calm ring base on the frosted card
+const EXECUTION = "var(--chart-exec)"; // raspberry — execution series
+const DAYS = "var(--chart-days)"; // slate teal — days
+const MONEY = "var(--chart-money)"; // deep amber — money
+const RESULTS = "var(--chart-results)"; // burnt orange — results
+const EXPECTED = "var(--chart-expected)"; // small expected marker
 
 export default function StatsBar({ cats }) {
   const [moneyHidden, setMoneyHidden] = useState(true);
@@ -150,7 +150,7 @@ function StatRing({ label, center, sub, pct, color, textColor, expectedPct, mask
               strokeDashoffset={C * (1 - clamped / 100)}
               style={{
                 transition: "stroke-dashoffset 0.8s cubic-bezier(0.22, 1, 0.36, 1)",
-                filter: "drop-shadow(0 1px 1.5px rgba(16,44,38,0.18))",
+                filter: "drop-shadow(0 1px 1.5px rgba(var(--shadow-rgb), 0.18))",
               }}
             />
           </g>

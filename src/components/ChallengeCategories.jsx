@@ -4,14 +4,14 @@
 // behind the partner's same item. Only lagging items are ever listed — never
 // the partner's full task list.
 
-const GOLD = "#9C6410";
-const TEAL = "#0B7C73";
+const GOLD = "var(--color-gold)";
+const TEAL = "var(--color-accent)";
 
 function MiniBar({ percent, tone, expected = null }) {
   const width = Math.max(0, Math.min(100, Number(percent) || 0));
   const exp = expected == null ? null : Math.max(0, Math.min(100, Number(expected) || 0));
   return (
-    <div className="relative h-1.5 rounded-full" style={{ background: "rgba(16,44,38,0.10)" }}>
+    <div className="relative h-1.5 rounded-full" style={{ background: "rgba(var(--tint-rgb), 0.10)" }}>
       <div className="h-full rounded-full transition-all" style={{ width: `${width}%`, background: tone }} />
       {exp != null && (
         <span
@@ -33,8 +33,8 @@ function PenaltySlot({ youPenalty, partnerPenalty, partnerName }) {
     <span
       className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap"
       style={{
-        background: filled ? "rgba(156,100,16,0.10)" : "transparent",
-        border: filled ? "1px solid rgba(156,100,16,0.38)" : "1px dashed var(--color-border-subtle)",
+        background: filled ? "rgba(var(--gold-rgb), 0.10)" : "transparent",
+        border: filled ? "1px solid rgba(var(--gold-rgb), 0.38)" : "1px dashed var(--color-border-subtle)",
         color: filled ? GOLD : "var(--color-text-tertiary)",
       }}
       title="Penalty slot: fills when any task in this category lags behind your partner"
@@ -87,8 +87,8 @@ export default function ChallengeCategories({
               key={c.name}
               className="rounded-xl p-2.5 flex flex-col gap-2"
               style={{
-                background: "rgba(255,255,255,0.56)",
-                border: filled ? "1px solid rgba(156,100,16,0.36)" : "1px solid var(--color-border-subtle)",
+                background: "rgba(var(--glass-rgb), 0.56)",
+                border: filled ? "1px solid rgba(var(--gold-rgb), 0.36)" : "1px solid var(--color-border-subtle)",
               }}
             >
               <div className="flex items-center justify-between gap-2">
@@ -100,7 +100,7 @@ export default function ChallengeCategories({
                     <span
                       className="px-1.5 py-0.5 rounded-full text-[9px] font-bold tabular-nums shrink-0"
                       style={{
-                        background: "rgba(16,44,38,0.06)",
+                        background: "rgba(var(--tint-rgb), 0.06)",
                         color: "var(--color-text-tertiary)",
                       }}
                       title="Expected progress by today"

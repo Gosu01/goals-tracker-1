@@ -3,6 +3,7 @@ import Brand from "./Brand";
 import Avatar from "./Avatar";
 import { IconCheck, IconPencil } from "./Icons";
 import MonthPicker from "./MonthPicker";
+import ThemeToggle from "./ThemeToggle";
 
 export default function Nav({ view = "dashboard", onSetView, onOpenLeaderboard, onOpenChallenge, onOpenSettings }) {
   const isGuest = useGoalsStore((s) => s.isGuest);
@@ -26,12 +27,13 @@ export default function Nav({ view = "dashboard", onSetView, onOpenLeaderboard, 
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <ThemeToggle />
           {signedIn ? (
             <>
               {!isServerBacked && (
                 <span
                   className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-full"
-                  style={{ background: "rgba(156, 100, 16, 0.10)", color: "var(--color-warning)", border: "1px solid rgba(156, 100, 16, 0.24)" }}
+                  style={{ background: "rgba(var(--gold-rgb), 0.10)", color: "var(--color-warning)", border: "1px solid rgba(var(--gold-rgb), 0.24)" }}
                 >
                   <span className="w-1.5 h-1.5 rounded-full" style={{ background: "var(--color-warning)" }} aria-hidden="true" />
                   Offline · saving on device

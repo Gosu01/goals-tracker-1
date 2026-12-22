@@ -216,7 +216,7 @@ export function PenaltyList({ tiers, you, partner, lagGap = 25, onAction, busy =
             className="nav-btn nav-btn-primary self-start py-1.5 px-3"
             style={{
               background: "var(--color-accent)",
-              color: "#FFFFFF",
+              color: "var(--color-on-accent)",
               opacity: busy || !newDraft.label.trim() ? 0.55 : 1,
             }}
           >
@@ -252,7 +252,7 @@ export function PenaltyList({ tiers, you, partner, lagGap = 25, onAction, busy =
                 <span
                   className="grid place-items-center w-6 h-6 rounded-full text-[10px] font-bold tabular-nums shrink-0"
                   style={{
-                    background: hit ? "rgba(156,100,16,0.15)" : "var(--color-sunken)",
+                    background: hit ? "rgba(var(--gold-rgb), 0.15)" : "var(--color-sunken)",
                     color: hit ? "var(--color-gold)" : "var(--color-text-tertiary)",
                   }}
                 >
@@ -286,7 +286,7 @@ export function PenaltyList({ tiers, you, partner, lagGap = 25, onAction, busy =
                           className="nav-btn nav-btn-primary py-1 px-2.5 text-[11px]"
                           style={{
                             background: "var(--color-accent)",
-                            color: "#FFFFFF",
+                            color: "var(--color-on-accent)",
                             opacity: busy || !draft.label.trim() ? 0.55 : 1,
                           }}
                         >

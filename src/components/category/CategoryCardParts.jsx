@@ -44,7 +44,7 @@ export function DragBar({ value, color, label, onChangeFraction }) {
     <div
       ref={trackRef}
       className="w-full h-3 rounded-full relative select-none touch-none"
-      style={{ background: "rgba(16,44,38,0.10)", cursor: dragging ? "grabbing" : "grab" }}
+      style={{ background: "rgba(var(--tint-rgb), 0.10)", cursor: dragging ? "grabbing" : "grab" }}
       role="slider"
       aria-label={label}
       aria-valuemin="0"
@@ -69,8 +69,8 @@ export function DragBar({ value, color, label, onChangeFraction }) {
           background: "#FFFFFF",
           border: `2px solid ${color}`,
           boxShadow: dragging
-            ? `0 0 0 4px ${color}33, 0 2px 8px -2px rgba(16,44,38,0.24)`
-            : "0 1px 4px -1px rgba(16,44,38,0.26)",
+            ? `0 0 0 4px ${color}33, 0 2px 8px -2px rgba(var(--tint-rgb), 0.24)`
+            : "0 1px 4px -1px rgba(var(--tint-rgb), 0.26)",
         }}
       />
     </div>
@@ -150,7 +150,7 @@ export function EditableNumber({ value, onChange, ariaLabel }) {
         }}
         aria-label={ariaLabel}
         className="edit-in w-14 bg-sunken text-right text-xs rounded px-1 py-0.5 outline-none text-heading"
-        style={{ border: "1px solid var(--color-accent)", boxShadow: "0 0 0 2px rgba(11,124,115,0.18)" }}
+        style={{ border: "1px solid var(--color-accent)", boxShadow: "0 0 0 2px rgba(var(--accent-rgb), 0.18)" }}
       />
     );
   }
@@ -202,7 +202,7 @@ export function EditableText({ value, onChange, ariaLabel }) {
         }}
         aria-label={ariaLabel}
         className="edit-in w-24 bg-sunken text-xs rounded px-1 py-0.5 outline-none text-heading"
-        style={{ border: "1px solid var(--color-accent)", boxShadow: "0 0 0 2px rgba(11,124,115,0.18)" }}
+        style={{ border: "1px solid var(--color-accent)", boxShadow: "0 0 0 2px rgba(var(--accent-rgb), 0.18)" }}
       />
     );
   }
@@ -246,7 +246,7 @@ export function ConfirmableRow({ children, onDelete, allowDelete, dragProps }) {
         ) : (
           <div
             className="absolute inset-0 z-10 flex items-center justify-between px-2 rounded"
-            style={{ background: "rgba(180,35,79,0.08)", border: "1px solid rgba(180,35,79,0.26)" }}
+            style={{ background: "rgba(var(--danger-rgb), 0.08)", border: "1px solid rgba(var(--danger-rgb), 0.26)" }}
           >
             <span className="text-xs text-danger">Delete this item?</span>
             <div className="flex items-center gap-2">
@@ -335,7 +335,7 @@ export function InlineAdd({ label, fields, onSubmit, onCancel }) {
       )}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onCancel} className="text-xs px-3 py-1.5 rounded-lg text-muted">Cancel</button>
-        <button type="submit" className="text-xs px-3 py-1.5 rounded-lg font-semibold" style={{ background: ACCENT, color: "#FFFFFF" }}>
+        <button type="submit" className="text-xs px-3 py-1.5 rounded-lg font-semibold" style={{ background: ACCENT, color: "var(--color-on-accent)" }}>
           {label}
         </button>
       </div>
@@ -379,7 +379,7 @@ export function CheckCircle({ pct, done, onTap, onOpenMenu }) {
           display: "grid", placeItems: "center",
         }}>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
-            <path d="M5 13l4 4 10-10" stroke="#FFFFFF" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M5 13l4 4 10-10" stroke="currentColor" style={{ color: "var(--color-on-accent)" }} strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </span>
       ) : (

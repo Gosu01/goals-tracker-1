@@ -4,20 +4,20 @@ import { useGoalsStore } from "../store/useGoalsStore";
 import { aggregateResultsPct } from "../lib/score";
 import { IconBolt, IconFire, IconCheckCircle } from "./Icons";
 
-const ACCENT = "#0B7C73"; // deep teal — today marker and ahead status
-const EXPECTED = "#5B746E"; // slate — should-be pace line
-const RESULT = "#B85616"; // burnt orange — results progress
-const PINK = "#B8325C"; // raspberry — actual/executed progress
+const ACCENT = "var(--chart-accent)"; // deep teal — today marker and ahead status
+const EXPECTED = "var(--chart-expected)"; // slate — should-be pace line
+const RESULT = "var(--chart-results)"; // burnt orange — results progress
+const PINK = "var(--chart-exec)"; // raspberry — actual/executed progress
 const STATUS_COLORS = {
-  AHEAD: "#0B7C73",
-  BEHIND: "#B4234F",
-  "ON TRACK": "#18794E",
+  AHEAD: "var(--chart-accent)",
+  BEHIND: "var(--chart-danger)",
+  "ON TRACK": "var(--chart-success)",
 };
-const GRID = "rgba(16, 44, 38, 0.10)";
-const AXIS = "#55706A";
-const SURFACE = "#FFFFFF";
-const TOOLTIP_BG = "#FFFFFF";
-const TOOLTIP_STROKE = "rgba(16, 44, 38, 0.14)";
+const GRID = "var(--chart-grid)";
+const AXIS = "var(--chart-axis)";
+const SURFACE = "var(--chart-surface)";
+const TOOLTIP_BG = "var(--chart-tooltip)";
+const TOOLTIP_STROKE = "var(--color-border-subtle)";
 
 // upward progress chart (0 → 100%):
 //  - Execution: daily quality score, drawn only on days progress was made (ascending), live today point.
@@ -243,7 +243,7 @@ export default function ProgressChart({ logs, dashboard }) {
               fill="none"
               strokeLinecap="round"
               strokeLinejoin="round"
-              style={{ filter: "drop-shadow(0 1px 1px rgba(16,44,38,0.18))" }}
+              style={{ filter: "drop-shadow(0 1px 1px rgba(var(--shadow-rgb), 0.18))" }}
             />
           ) : null}
 
@@ -312,14 +312,14 @@ export default function ProgressChart({ logs, dashboard }) {
             const rowH = 16;
             return (
               <g>
-                <rect x={tx - 66} y={ty} width="132" height={58 + rows.length * rowH} rx="10" fill={TOOLTIP_BG} stroke={TOOLTIP_STROKE} style={{ filter: "drop-shadow(0 6px 12px rgba(16,44,38,0.16))" }} />
-                <text x={tx} y={ty + 16} textAnchor="middle" fill="#102622" fontSize="11" fontWeight="700">
+                <rect x={tx - 66} y={ty} width="132" height={58 + rows.length * rowH} rx="10" fill={TOOLTIP_BG} stroke={TOOLTIP_STROKE} style={{ filter: "drop-shadow(0 6px 12px rgba(var(--shadow-rgb), 0.16))" }} />
+                <text x={tx} y={ty + 16} textAnchor="middle" fill="var(--chart-ink)" fontSize="11" fontWeight="700">
                   Day {d}
                 </text>
                 {rows.map((r, i) => (
                   <g key={r.label}>
                     <line x1={tx - 56} x2={tx - 44} y1={ty + 28 + i * rowH} y2={ty + 28 + i * rowH} stroke={r.color} strokeWidth="1.5" strokeLinecap="round" />
-                    <text x={tx - 38} y={ty + 31 + i * rowH} textAnchor="start" fill="#405B55" fontSize="10">
+                    <text x={tx - 38} y={ty + 31 + i * rowH} textAnchor="start" fill="var(--chart-muted)" fontSize="10">
                       {r.label}
                     </text>
                     <text x={tx + 36} y={ty + 31 + i * rowH} textAnchor="end" fill={r.color} fontSize="10" fontWeight="700">

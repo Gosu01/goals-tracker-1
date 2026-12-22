@@ -4,6 +4,7 @@ import Brand from "./Brand";
 import { Btn, Field, Input } from "./ui";
 import { IconEye, IconEyeOff } from "./Icons";
 import { BRAND } from "../lib/brand";
+import ThemeToggle from "./ThemeToggle";
 
 /**
  * Sign up / log in. The two tabs, the Google button and the field list are
@@ -66,6 +67,10 @@ export default function AuthScreen({ mode = "login", onModeChange, onForgot }) {
       <div aria-hidden className="bg-anim">
         <div className="bg-orb orb-mint" />
         <div className="bg-orb orb-periwinkle" />
+      </div>
+
+      <div className="fixed top-4 right-4 z-50">
+        <ThemeToggle />
       </div>
 
       <div className="relative w-full max-w-[420px]">

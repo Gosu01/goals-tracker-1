@@ -161,8 +161,7 @@ export default function FlipClock({ open, onClose, session, onSession }) {
       tabIndex={-1}
       className="fixed inset-0 z-[90] flex flex-col"
       style={{
-        background:
-          "radial-gradient(60% 55% at 18% 12%, rgba(111,214,196,0.30), transparent 65%), radial-gradient(50% 50% at 86% 18%, rgba(132,188,224,0.24), transparent 65%), radial-gradient(50% 45% at 80% 92%, rgba(245,198,156,0.22), transparent 65%), linear-gradient(180deg, #F2F9F6, #E6F1EE)",
+        background: "var(--ambient-image)",
         fontFamily: SF,
       }}
     >
@@ -178,10 +177,10 @@ export default function FlipClock({ open, onClose, session, onSession }) {
         aria-label="Exit fullscreen"
         className="fixed top-5 right-5 w-11 h-11 grid place-items-center rounded-full cursor-pointer transition-opacity hover:opacity-100 z-[95]"
         style={{
-          background: "rgba(255,255,255,0.72)",
+          background: "rgba(var(--glass-rgb), 0.72)",
           color: "var(--color-text-secondary)",
-          border: "1px solid rgba(255,255,255,0.9)",
-          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.96), 0 8px 22px -10px rgba(16,44,38,0.28)",
+          border: "1px solid rgba(var(--edge-rgb), 0.9)",
+          boxShadow: "inset 0 1px 0 rgba(var(--edge-rgb), 0.96), 0 8px 22px -10px rgba(var(--shadow-rgb), 0.28)",
           opacity: 0.88,
         }}
       >
@@ -195,7 +194,7 @@ export default function FlipClock({ open, onClose, session, onSession }) {
         <span className="text-[11px] font-bold uppercase tracking-[0.2em]" style={{ color: "var(--color-text-tertiary)" }}>
           Timer
         </span>
-        <span className="h-5 px-2 rounded-full grid place-items-center text-[11px] font-semibold tabular-nums" style={{ background: "rgba(255,255,255,0.66)", color: "var(--color-text-secondary)", border: "1px solid var(--color-border-subtle)" }}>
+        <span className="h-5 px-2 rounded-full grid place-items-center text-[11px] font-semibold tabular-nums" style={{ background: "rgba(var(--edge-rgb), 0.66)", color: "var(--color-text-secondary)", border: "1px solid var(--color-border-subtle)" }}>
           {fmtClock(durMs)}
         </span>
       </div>
@@ -221,7 +220,7 @@ export default function FlipClock({ open, onClose, session, onSession }) {
           <button
             onClick={reset}
             className="mt-4 h-10 px-6 rounded-full font-bold text-[14px] cursor-pointer"
-            style={{ background: "var(--color-accent)", color: "#FFFFFF", boxShadow: "inset 0 1px 0 rgba(255,255,255,0.22), 0 10px 24px -8px rgba(11,124,115,0.5)" }}
+            style={{ background: "var(--color-accent)", color: "var(--color-on-accent)", boxShadow: "inset 0 1px 0 rgba(var(--edge-rgb), 0.22), 0 10px 24px -8px rgba(var(--accent-rgb), 0.5)" }}
           >
             Time's up!
           </button>
@@ -243,14 +242,14 @@ export default function FlipClock({ open, onClose, session, onSession }) {
                   <button
                     onClick={() => bumpPk(i, +1, d.step)}
                     className="w-12 h-8 rounded-lg text-[15px] font-bold cursor-pointer"
-                    style={{ background: "rgba(255,255,255,0.64)", color: "var(--color-text-primary)", border: "1px solid var(--color-border-subtle)" }}
+                    style={{ background: "rgba(var(--edge-rgb), 0.64)", color: "var(--color-text-primary)", border: "1px solid var(--color-border-subtle)" }}
                     aria-label={`+ ${d.label}`}
                   >+</button>
                   <span className="text-[26px] font-medium tabular-nums w-14 text-center" style={{ color: "var(--color-text-primary)" }}>{pad2(d.val)}</span>
                   <button
                     onClick={() => bumpPk(i, -1, d.step)}
                     className="w-12 h-8 rounded-lg text-[15px] font-bold cursor-pointer"
-                    style={{ background: "rgba(255,255,255,0.64)", color: "var(--color-text-primary)", border: "1px solid var(--color-border-subtle)" }}
+                    style={{ background: "rgba(var(--edge-rgb), 0.64)", color: "var(--color-text-primary)", border: "1px solid var(--color-border-subtle)" }}
                     aria-label={`- ${d.label}`}
                   >−</button>
                   <span className="text-[9px] font-semibold uppercase tracking-wider" style={{ color: "var(--color-text-tertiary)" }}>{d.label}</span>
@@ -267,7 +266,7 @@ export default function FlipClock({ open, onClose, session, onSession }) {
                     onSession({ running: false, endAt: null, hold: 0, durMs: (p.h * 3600 + p.m * 60 + p.s) * 1000 });
                   }}
                   className="h-7 px-3 rounded-full text-[12px] font-semibold cursor-pointer"
-                  style={{ background: "rgba(255,255,255,0.58)", color: "var(--color-text-primary)", border: "1px solid var(--color-border-subtle)" }}
+                  style={{ background: "rgba(var(--edge-rgb), 0.58)", color: "var(--color-text-primary)", border: "1px solid var(--color-border-subtle)" }}
                 >
                   {p.label}
                 </button>
@@ -282,8 +281,8 @@ export default function FlipClock({ open, onClose, session, onSession }) {
             className="h-14 px-10 rounded-full font-bold text-[16px] cursor-pointer"
             style={{
               background: running ? "#B4234F" : "var(--color-accent)",
-              color: "#FFFFFF",
-              boxShadow: "inset 0 1px 0 rgba(255,255,255,0.22), 0 10px 26px -8px rgba(16,44,38,0.34)",
+              color: running ? "#FFFFFF" : "var(--color-on-accent)",
+              boxShadow: "inset 0 1px 0 rgba(var(--edge-rgb), 0.22), 0 10px 26px -8px rgba(var(--shadow-rgb), 0.34)",
             }}
           >
             {running ? "Pause" : hold > 0 ? "Resume" : "Start"}
@@ -293,10 +292,10 @@ export default function FlipClock({ open, onClose, session, onSession }) {
             aria-label="Reset"
             className="h-14 w-14 grid place-items-center rounded-full cursor-pointer"
             style={{
-              background: "rgba(255,255,255,0.64)",
+              background: "rgba(var(--glass-rgb), 0.64)",
               color: "var(--color-text-secondary)",
               border: "1px solid var(--color-border-subtle)",
-              boxShadow: "inset 0 1px 0 rgba(255,255,255,0.9)",
+              boxShadow: "inset 0 1px 0 rgba(var(--edge-rgb), 0.9)",
             }}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

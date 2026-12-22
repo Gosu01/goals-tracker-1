@@ -9,7 +9,8 @@ import { BRAND } from "../lib/brand";
 import { CURRENCIES, COUNTRIES } from "../lib/geo";
 import { computeStreak, streakLabel } from "../lib/streak";
 import { toast } from "../lib/toast";
-import { IconChart, IconHelp, IconHome, IconKey, IconPrint, IconSignOut, IconTrash } from "./Icons";
+import { IconChart, IconHelp, IconHome, IconKey, IconMonitor, IconMoon, IconPrint, IconSignOut, IconSun, IconTrash } from "./Icons";
+import { useTheme } from "../lib/useTheme";
 
 const go = (hash) => {
   window.location.hash = hash;
@@ -27,19 +28,19 @@ function ActionButton({ onClick, label, hint, icon, danger = false }) {
       onClick={onClick}
       className="group w-full flex items-center gap-3 rounded-xl px-4 py-3.5 text-left cursor-pointer transition-all btn-lift"
       style={{
-        background: danger ? "rgba(180,35,79,0.08)" : "rgba(255,255,255,0.52)",
-        border: `1px solid ${danger ? "rgba(180,35,79,0.32)" : "var(--color-border-subtle)"}`,
-        boxShadow: "inset 0 1px 0 rgba(255,255,255,0.8)",
+        background: danger ? "rgba(var(--danger-rgb), 0.08)" : "rgba(var(--glass-rgb), 0.52)",
+        border: `1px solid ${danger ? "rgba(var(--danger-rgb), 0.32)" : "var(--color-border-subtle)"}`,
+        boxShadow: "inset 0 1px 0 rgba(var(--edge-rgb), 0.8)",
       }}
       onMouseEnter={(e) => {
-        e.currentTarget.style.borderColor = danger ? "rgba(180,35,79,0.55)" : "var(--color-accent)";
+        e.currentTarget.style.borderColor = danger ? "rgba(var(--danger-rgb), 0.55)" : "var(--color-accent)";
         e.currentTarget.style.boxShadow = danger
-          ? "0 8px 20px -10px rgba(180,35,79,0.38)"
-          : "0 8px 20px -10px rgba(11,124,115,0.38)";
+          ? "0 8px 20px -10px rgba(var(--danger-rgb), 0.38)"
+          : "0 8px 20px -10px rgba(var(--accent-rgb), 0.38)";
       }}
       onMouseLeave={(e) => {
-        e.currentTarget.style.borderColor = danger ? "rgba(180,35,79,0.32)" : "var(--color-border-subtle)";
-        e.currentTarget.style.boxShadow = "inset 0 1px 0 rgba(255,255,255,0.8)";
+        e.currentTarget.style.borderColor = danger ? "rgba(var(--danger-rgb), 0.32)" : "var(--color-border-subtle)";
+        e.currentTarget.style.boxShadow = "inset 0 1px 0 rgba(var(--edge-rgb), 0.8)";
       }}
     >
       <span
@@ -47,7 +48,7 @@ function ActionButton({ onClick, label, hint, icon, danger = false }) {
         style={{
           width: 38,
           height: 38,
-          background: danger ? "rgba(180,35,79,0.12)" : "var(--color-accent-muted)",
+          background: danger ? "rgba(var(--danger-rgb), 0.12)" : "var(--color-accent-muted)",
           color: tone,
         }}
         aria-hidden="true"
@@ -86,6 +87,7 @@ export default function SettingsPanel({ open, onClose, onOpenTour, onOpenAnalysi
   const openAuth = useGoalsStore((s) => s.openAuth);
   const activityDays = useGoalsStore((s) => s.activityDays);
   const [showPassword, setShowPassword] = useState(false);
+  const { preference: themePreference, setPreference: setThemePreference } = useTheme();
   const panelRef = useRef(null);
   const backdrop = useBackdropClose(() => onClose?.());
   const { streak } = computeStreak(activityDays);
@@ -117,7 +119,7 @@ export default function SettingsPanel({ open, onClose, onOpenTour, onOpenAnalysi
   return createPortal(
     <div
       className="settings-backdrop fixed inset-0 z-[85] flex items-end sm:items-stretch sm:justify-end"
-      style={{ background: "rgba(16,44,38,0.28)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }}
+      style={{ background: "var(--scrim)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }}
       {...backdrop}
     >
       <aside
@@ -127,12 +129,12 @@ export default function SettingsPanel({ open, onClose, onOpenTour, onOpenAnalysi
         aria-labelledby="settings-title"
         className="settings-drawer w-full sm:max-w-[420px] h-[92%] sm:h-full flex flex-col overflow-hidden"
         style={{
-          background: "linear-gradient(150deg, rgba(255,255,255,0.97), rgba(247,252,250,0.94))",
-          borderLeft: "1px solid rgba(255,255,255,0.9)",
-          borderTop: "1px solid rgba(255,255,255,0.9)",
+          background: "linear-gradient(150deg, rgba(var(--glass-rgb), 0.97), rgba(var(--glass-rgb), 0.94))",
+          borderLeft: "1px solid rgba(var(--edge-rgb), 0.9)",
+          borderTop: "1px solid rgba(var(--edge-rgb), 0.9)",
           borderTopLeftRadius: "var(--radius-lg)",
           borderTopRightRadius: "var(--radius-lg)",
-          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.98), 0 0 0 1px rgba(16,44,38,0.06), -28px 0 64px -24px rgba(16,44,38,0.40)",
+          boxShadow: "inset 0 1px 0 rgba(var(--edge-rgb), 0.98), 0 0 0 1px rgba(var(--shadow-rgb), 0.06), -28px 0 64px -24px rgba(var(--shadow-rgb), 0.40)",
         }}
         onMouseDown={(e) => e.stopPropagation()}
       >
@@ -275,6 +277,41 @@ export default function SettingsPanel({ open, onClose, onOpenTour, onOpenAnalysi
                   icon={<IconKey size={17} />}
                 />
               )}
+            </div>
+          </section>
+
+          <Divider />
+
+          {/* ── Appearance ── */}
+          <section>
+            <SectionLabel>Appearance</SectionLabel>
+            <div
+              role="group"
+              aria-label="Theme"
+              className="grid grid-cols-3 gap-1 p-1 rounded-xl"
+              style={{ background: "var(--color-sunken)", border: "1px solid var(--color-border-subtle)" }}
+            >
+              {[
+                { id: "light", label: "Light", Icon: IconSun },
+                { id: "dark", label: "Dark", Icon: IconMoon },
+                { id: "system", label: "System", Icon: IconMonitor },
+              ].map(({ id, label, Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setThemePreference(id)}
+                  aria-pressed={themePreference === id}
+                  className="h-9 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  style={
+                    themePreference === id
+                      ? { background: "var(--color-accent)", color: "var(--color-on-accent)" }
+                      : { color: "var(--color-text-secondary)" }
+                  }
+                >
+                  <Icon size={14} />
+                  {label}
+                </button>
+              ))}
             </div>
           </section>
 

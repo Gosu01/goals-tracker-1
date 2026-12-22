@@ -203,7 +203,7 @@ export default function Challenge({ onClose }) {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: "rgba(16,44,38,0.28)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }}
+      style={{ background: "var(--scrim)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }}
       onClick={onClose}
     >
       <div
@@ -252,7 +252,7 @@ export default function Challenge({ onClose }) {
                 openAuth?.();
               }}
               className="nav-btn nav-btn-primary py-2"
-              style={{ background: "var(--color-accent)", color: "#FFFFFF" }}
+              style={{ background: "var(--color-accent)", color: "var(--color-on-accent)" }}
             >
               Log in
             </button>
@@ -272,7 +272,7 @@ export default function Challenge({ onClose }) {
             {actionError && (
               <p
                 className="text-xs px-3 py-2 rounded-lg"
-                style={{ background: "rgba(156,100,16,0.10)", border: "1px solid rgba(156,100,16,0.26)", color: "var(--color-gold)" }}
+                style={{ background: "rgba(var(--gold-rgb), 0.10)", border: "1px solid rgba(var(--gold-rgb), 0.26)", color: "var(--color-gold)" }}
               >
                 {actionError}
               </p>
@@ -304,7 +304,7 @@ export default function Challenge({ onClose }) {
                     onClick={() => respond(true)}
                     disabled={busy}
                     className="nav-btn nav-btn-primary flex-1 py-2"
-                    style={{ background: "var(--color-accent)", color: "#FFFFFF", opacity: busy ? 0.6 : 1 }}
+                    style={{ background: "var(--color-accent)", color: "var(--color-on-accent)", opacity: busy ? 0.6 : 1 }}
                   >
                     Accept
                   </button>
@@ -490,7 +490,7 @@ export default function Challenge({ onClose }) {
                   className="nav-btn nav-btn-primary py-2"
                   style={{
                     background: "var(--color-accent)",
-                    color: "#FFFFFF",
+                    color: "var(--color-on-accent)",
                     opacity: busy || (!partner && !query.trim()) ? 0.55 : 1,
                   }}
                 >

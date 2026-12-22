@@ -225,7 +225,7 @@ export default function Onboarding({ onFinish }) {
                 className="step-seg h-1.5 grow rounded-full"
                 style={{
                   background: i <= step ? "var(--color-accent)" : "var(--color-sunken)",
-                  boxShadow: i <= step ? "0 2px 6px rgba(11,124,115,0.30)" : "none",
+                  boxShadow: i <= step ? "0 2px 6px rgba(var(--accent-rgb), 0.30)" : "none",
                 }}
               />
             ))}

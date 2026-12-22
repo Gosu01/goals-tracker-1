@@ -5,6 +5,7 @@ import { Btn } from "../components/ui";
 import { BRAND } from "../lib/brand";
 import { STEPS, FEATURES, FAQS, TIMELINE } from "./landingContent";
 import { useGoalsStore } from "../store/useGoalsStore";
+import ThemeToggle from "../components/ThemeToggle";
 
 /* ════════════════════════════════════════════════════════════
    Landing page — the public face of Paceline.
@@ -115,6 +116,7 @@ function LandingNav({ signedIn }) {
         </nav>
 
         <div className="hidden md:flex items-center gap-2">
+          <ThemeToggle />
           {signedIn ? (
             <Btn onClick={() => go("#/app")}>Open tracker</Btn>
           ) : (
@@ -127,17 +129,20 @@ function LandingNav({ signedIn }) {
           )}
         </div>
 
-        <button
-          className="md:hidden grid place-items-center w-9 h-9 rounded-lg cursor-pointer"
-          style={{ border: "1px solid var(--color-border-active)", color: "var(--color-text-primary)" }}
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-          aria-label={open ? "Close menu" : "Open menu"}
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-            {open ? <path d="M18 6 6 18M6 6l12 12" /> : <path d="M3 6h18M3 12h18M3 18h18" />}
-          </svg>
-        </button>
+        <div className="flex md:hidden items-center gap-2">
+          <ThemeToggle />
+          <button
+            className="grid place-items-center w-9 h-9 rounded-lg cursor-pointer"
+            style={{ border: "1px solid var(--color-border-active)", color: "var(--color-text-primary)" }}
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            aria-label={open ? "Close menu" : "Open menu"}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              {open ? <path d="M18 6 6 18M6 6l12 12" /> : <path d="M3 6h18M3 12h18M3 18h18" />}
+            </svg>
+          </button>
+        </div>
       </div>
 
       {open ? (
@@ -197,7 +202,9 @@ function LandingNav({ signedIn }) {
    Not a drawing of the product: these are captures of the tracker
    itself, taken at 1440px and 390px.                                */
 const SHOT_DESKTOP = `${import.meta.env.BASE_URL}screens/tracker-desktop.webp`;
+const SHOT_DESKTOP_DARK = `${import.meta.env.BASE_URL}screens/tracker-desktop-dark.webp`;
 const SHOT_MOBILE = `${import.meta.env.BASE_URL}screens/tracker-mobile.webp`;
+const SHOT_MOBILE_DARK = `${import.meta.env.BASE_URL}screens/tracker-mobile-dark.webp`;
 
 function RealScreens() {
   return (
@@ -205,9 +212,9 @@ function RealScreens() {
       <div
         className="float-gentle soft-glow rounded-[26px] p-2 sm:p-3"
         style={{
-          background: "linear-gradient(145deg, rgba(255,255,255,0.82), rgba(247,252,250,0.56))",
-          border: "1px solid rgba(255,255,255,0.88)",
-          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.96), 0 0 0 1px rgba(16,44,38,0.07), 0 26px 56px -24px rgba(16,44,38,0.32)",
+          background: "linear-gradient(145deg, rgba(var(--glass-rgb), 0.82), rgba(var(--glass-rgb), 0.56))",
+          border: "1px solid rgba(var(--edge-rgb), 0.88)",
+          boxShadow: "inset 0 1px 0 rgba(var(--edge-rgb), 0.96), 0 0 0 1px rgba(var(--shadow-rgb), 0.07), 0 26px 56px -24px rgba(var(--shadow-rgb), 0.32)",
         }}
       >
         <div className="flex items-center gap-1.5 px-2.5 pb-2 pt-0.5">
@@ -218,29 +225,48 @@ function RealScreens() {
         </div>
         <div
           className="overflow-hidden rounded-[20px]"
-          style={{ background: "var(--color-base)", border: "1px solid var(--color-border-subtle)", boxShadow: "inset 0 1px 2px rgba(16,44,38,0.06)" }}
+          style={{ background: "var(--color-base)", border: "1px solid var(--color-border-subtle)", boxShadow: "inset 0 1px 2px rgba(var(--shadow-rgb), 0.06)" }}
         >
           <img
             src={SHOT_DESKTOP}
-            alt="The Paceline dashboard: the month header, rings for execution, money, results and days, the pace chart, and the checklist and focus buttons."
+            alt="The Paceline dashboard in light mode: the month header, rings for execution, money, results and days, the pace chart, and the checklist and focus buttons."
             width="1440"
             height="692"
             loading="eager"
             fetchPriority="high"
             decoding="async"
-            className="hidden h-auto w-full sm:block"
+            className="theme-shot theme-desktop theme-light-shot h-auto w-full"
+            style={{ aspectRatio: "1440 / 692" }}
+          />
+          <img
+            src={SHOT_DESKTOP_DARK}
+            alt="The Paceline dashboard in dark mode: the month header, rings for execution, money, results and days, the pace chart, and the checklist and focus buttons."
+            width="1440"
+            height="692"
+            loading="eager"
+            decoding="async"
+            className="theme-shot theme-desktop theme-dark-shot h-auto w-full"
             style={{ aspectRatio: "1440 / 692" }}
           />
           {/* Below 640px the laptop capture would be unreadable, so the frame
               shows the phone capture at a size you can actually read. */}
           <img
             src={SHOT_MOBILE}
-            alt="The Paceline dashboard on a phone: month header, four rings and the goal cards."
+            alt="The Paceline dashboard on a phone in light mode: month header, four rings and the goal cards."
             width="780"
             height="1688"
             loading="lazy"
             decoding="async"
-            className="mx-auto block w-[250px] sm:hidden"
+            className="theme-shot theme-mobile theme-light-shot mx-auto w-[250px]"
+          />
+          <img
+            src={SHOT_MOBILE_DARK}
+            alt="The Paceline dashboard on a phone in dark mode: month header, four rings and the goal cards."
+            width="780"
+            height="1688"
+            loading="lazy"
+            decoding="async"
+            className="theme-shot theme-mobile theme-dark-shot mx-auto w-[250px]"
           />
         </div>
       </div>
@@ -372,7 +398,7 @@ export default function Landing() {
             </div>
             <span
               className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold tracking-wide"
-              style={{ background: "var(--color-accent-muted)", color: "var(--color-accent)", border: "1px solid rgba(11,124,115,0.20)", boxShadow: "inset 0 1px 0 rgba(255,255,255,0.6)" }}
+              style={{ background: "var(--color-accent-muted)", color: "var(--color-accent)", border: "1px solid rgba(var(--accent-rgb), 0.20)", boxShadow: "inset 0 1px 0 rgba(var(--edge-rgb), 0.6)" }}
             >
               <span className="w-1.5 h-1.5 rounded-full" style={{ background: "var(--color-accent)" }} />
               {BRAND.label}
@@ -587,7 +613,7 @@ export default function Landing() {
                   <div className="flex flex-col items-center shrink-0">
                     <span
                       className="w-3 h-3 rounded-full mt-1.5"
-                      style={{ background: "var(--color-accent)", boxShadow: "0 0 0 4px rgba(11,124,115,0.10)" }}
+                      style={{ background: "var(--color-accent)", boxShadow: "0 0 0 4px rgba(var(--accent-rgb), 0.10)" }}
                     />
                     {i < TIMELINE.length - 1 ? (
                       <span className="grow w-px mt-1" style={{ background: "var(--color-border-active)" }} />

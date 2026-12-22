@@ -24,7 +24,7 @@ export default function AddCategoryButton({ onAdd }) {
         >
           <span
             className="w-8 h-8 rounded-full flex items-center justify-center text-xl leading-none"
-            style={{ background: "var(--color-accent-muted)", color: "var(--color-accent)", border: "1px solid rgba(11,124,115,0.20)" }}
+            style={{ background: "var(--color-accent-muted)", color: "var(--color-accent)", border: "1px solid rgba(var(--accent-rgb), 0.20)" }}
             aria-hidden="true"
           >
             +
@@ -40,9 +40,9 @@ export default function AddCategoryButton({ onAdd }) {
             placeholder="Category name"
             className="w-full text-heading text-sm rounded-xl px-3.5 py-2.5 outline-none"
             style={{
-              background: "rgba(255,255,255,0.72)",
+              background: "rgba(var(--glass-rgb), 0.72)",
               border: "1px solid var(--color-border-subtle)",
-              boxShadow: "inset 0 1px 2px rgba(16,44,38,0.05)",
+              boxShadow: "inset 0 1px 2px rgba(var(--shadow-rgb), 0.05)",
             }}
           />
           <div className="flex items-center justify-between">
@@ -59,9 +59,9 @@ export default function AddCategoryButton({ onAdd }) {
                     background: CATEGORY_COLORS[key].hex,
                     borderColor:
                       key === "white"
-                        ? "rgba(16,44,38,0.18)"
-                        : "rgba(255,255,255,0.85)",
-                    boxShadow: "0 0 0 1px rgba(16,44,38,0.08)",
+                        ? "rgba(var(--tint-rgb), 0.18)"
+                        : "rgba(var(--glass-rgb), 0.85)",
+                    boxShadow: "0 0 0 1px rgba(var(--shadow-rgb), 0.08)",
                     outline: dotColor === key ? "2px solid var(--color-accent)" : "none",
                     outlineOffset: 2,
                   }}
@@ -82,7 +82,7 @@ export default function AddCategoryButton({ onAdd }) {
                 className="btn-lift text-xs px-4 py-2 rounded-xl font-semibold"
                 style={{
                   background: "var(--color-accent)",
-                  color: "#FFFFFF",
+                  color: "var(--color-on-accent)",
                   opacity: name.trim() ? 1 : 0.5,
                 }}
               >
