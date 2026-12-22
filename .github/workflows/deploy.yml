@@ -27,6 +27,16 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Frontend tests
+        run: npm test
+      - name: Install server dependencies
+        run: npm ci
+        working-directory: server
+      - name: Server tests
+        run: npm test
+        working-directory: server
       - name: Build
         env:
           # GitHub Pages serves static files only, so the API base has to be an

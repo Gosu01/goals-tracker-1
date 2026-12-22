@@ -123,7 +123,7 @@ function DemoPencil() {
       </div>
       <div
         className="w-full max-w-[300px] rounded-lg px-3 py-2 text-[11px]"
-        style={{ background: "var(--color-accent-muted)", border: "1px solid rgba(109,245,227,0.3)", color: "var(--color-accent)" }}
+        style={{ background: "var(--color-accent-muted)", border: "1px solid rgba(11,124,115,0.28)", color: "var(--color-accent)" }}
       >
         Save changes
       </div>
@@ -150,7 +150,7 @@ function DemoBar() {
         >
           <div
             className="h-full rounded-full transition-all"
-            style={{ width: `${w}%`, background: "linear-gradient(90deg, rgba(109,245,227,0.35), var(--color-accent))" }}
+            style={{ width: `${w}%`, background: "var(--color-accent)" }}
           />
         </div>
       </div>
@@ -171,9 +171,9 @@ function DemoCheck() {
       <span
         className="w-8 h-8 rounded-full grid place-items-center transition-all"
         style={{
-          background: on ? "var(--color-accent)" : "var(--color-sunken)",
           border: `1px solid ${on ? "var(--color-accent)" : "var(--color-border-active)"}`,
-          color: "#101010",
+          color: on ? "#FFFFFF" : "var(--color-text-tertiary)",
+          background: on ? "var(--color-accent)" : "rgba(255,255,255,0.6)",
           transform: on ? "scale(1.08)" : "scale(1)",
         }}
       >
@@ -194,7 +194,7 @@ function DemoRings() {
   const rings = [
     { label: "Execution", pct: 0.72, color: "var(--color-accent)" },
     { label: "Money", pct: 0.55, color: "var(--color-gold)" },
-    { label: "Results", pct: 0.4, color: "#FFA14D" },
+    { label: "Results", pct: 0.4, color: "#B85616" },
   ];
   return (
     <div className="flex items-center gap-5">
@@ -233,7 +233,7 @@ function DemoFlame() {
     <div className="flex items-center gap-3">
       <span
         className="text-3xl"
-        style={{ color: "var(--color-accent)", filter: "drop-shadow(0 0 12px rgba(109,245,227,0.6))" }}
+        style={{ color: "var(--color-accent)", filter: "drop-shadow(0 2px 4px rgba(11,124,115,0.22))" }}
         aria-hidden="true"
       >
         ▲

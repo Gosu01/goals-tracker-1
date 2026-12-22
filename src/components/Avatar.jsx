@@ -1,14 +1,7 @@
 import { useGoalsStore } from "../store/useGoalsStore";
 import { computeStreak } from "../lib/streak";
+import { initialOf } from "../lib/userInitial";
 import { IconFlame } from "./Icons";
-
-/** First letter of the name, falling back to the email. */
-export function initialOf(user) {
-  const name = String(user?.name || "").trim();
-  if (name) return name[0].toUpperCase();
-  const email = String(user?.email || "").trim();
-  return email ? email[0].toUpperCase() : "?";
-}
 
 /**
  * The circle in the top-right. Initial on an accent-tinted background, and it
@@ -30,7 +23,7 @@ export default function Avatar({ onClick, showStreak = true }) {
           style={{
             background: "var(--color-accent-muted)",
             color: "var(--color-accent)",
-            border: "1px solid rgba(109,245,227,0.28)",
+            border: "1px solid rgba(11,124,115,0.22)",
           }}
           title={`${streak}-day streak`}
         >
@@ -53,7 +46,7 @@ export default function Avatar({ onClick, showStreak = true }) {
           color: "var(--color-accent)",
           fontWeight: 700,
           fontSize: 13,
-          boxShadow: "0 0 14px rgba(109,245,227,0.22)",
+          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.7), 0 4px 10px -4px rgba(11,124,115,0.30)",
         }}
       >
         {initialOf(isGuest ? { name: "Guest" } : user)}

@@ -205,7 +205,7 @@ export default function Onboarding({ onFinish }) {
   const chosenGoals = (onboarding.goals || []).map(goalById).filter(Boolean);
 
   return (
-    <main className="min-h-screen flex items-center justify-center px-4 py-10" style={{ background: "var(--color-base)" }}>
+    <main className="min-h-screen flex items-center justify-center px-4 py-10 relative isolate">
       <div aria-hidden className="bg-anim">
         <div className="bg-orb orb-mint" />
         <div className="bg-orb orb-periwinkle" />
@@ -225,7 +225,7 @@ export default function Onboarding({ onFinish }) {
                 className="step-seg h-1.5 grow rounded-full"
                 style={{
                   background: i <= step ? "var(--color-accent)" : "var(--color-sunken)",
-                  boxShadow: i <= step ? "0 0 10px rgba(109,245,227,0.45)" : "none",
+                  boxShadow: i <= step ? "0 2px 6px rgba(11,124,115,0.30)" : "none",
                 }}
               />
             ))}

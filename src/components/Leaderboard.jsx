@@ -39,12 +39,12 @@ export default function Leaderboard({ onClose }) {
   const entries = state.entries || [];
 
   const rankTone = (rank) =>
-    rank === 1 ? "#E8B44B" : rank === 2 ? "#C9CDD4" : rank === 3 ? "#D08A54" : "var(--color-text-tertiary)";
+    rank === 1 ? "#9C6410" : rank === 2 ? "#5F6E78" : rank === 3 ? "#A85A28" : "var(--color-text-tertiary)";
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: "rgba(0,0,0,0.55)" }}
+      style={{ background: "rgba(16,44,38,0.28)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }}
       onClick={onClose}
     >
       <div
@@ -53,8 +53,7 @@ export default function Leaderboard({ onClose }) {
         aria-modal="true"
         aria-labelledby="leaderboard-title"
         tabIndex={-1}
-        className="w-full max-w-md rounded-2xl p-5 flex flex-col gap-4"
-        style={{ background: "var(--color-surface)", border: "1px solid var(--color-border-subtle)" }}
+        className="modal-panel card w-full max-w-md p-5 flex flex-col gap-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -94,13 +93,12 @@ export default function Leaderboard({ onClose }) {
                 openAuth?.();
               }}
               className="nav-btn nav-btn-primary py-2"
-              style={{ background: "var(--color-accent)", color: "#101010" }}
             >
               Log in
             </button>
           </div>
         ) : state.error ? (
-          <p className="text-sm" style={{ color: "var(--color-danger, #e5484d)" }}>
+          <p className="text-sm" style={{ color: "var(--color-danger)" }}>
             {state.error}
           </p>
         ) : state.loading ? (

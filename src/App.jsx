@@ -68,7 +68,7 @@ function Loading() {
     <div className="min-h-screen bg-navy-900 flex flex-col items-center justify-center gap-5">
       <BrandMark size={58} />
       <div className="text-center">
-        <p className="font-display text-lg font-bold text-white">Paceline</p>
+        <p className="font-display text-lg font-bold text-heading">Paceline</p>
         <p className="text-xs text-text-tertiary mt-1">Getting your month ready…</p>
       </div>
       <div

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { api } from "../lib/api";
 import Brand from "./Brand";
 import { Btn, Field, Input } from "./ui";
@@ -15,7 +15,7 @@ const emailOk = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || "").trim())
  */
 export default function ResetPassword({ mode = "forgot", token: initialToken = "", onBack, onDone }) {
   const [email, setEmail] = useState("");
-  const [token, setToken] = useState(initialToken);
+  const token = initialToken;
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [showPw, setShowPw] = useState(false);
@@ -25,10 +25,6 @@ export default function ResetPassword({ mode = "forgot", token: initialToken = "
   const [fieldError, setFieldError] = useState({});
   const [devLink, setDevLink] = useState(null);
   const [googleUser, setGoogleUser] = useState(false);
-
-  useEffect(() => {
-    setToken(initialToken);
-  }, [initialToken]);
 
   const sendLink = async (e) => {
     e?.preventDefault();
@@ -83,7 +79,7 @@ export default function ResetPassword({ mode = "forgot", token: initialToken = "
   };
 
   return (
-    <main className="min-h-screen flex items-center justify-center px-4 py-10" style={{ background: "var(--color-base)" }}>
+    <main className="min-h-screen flex items-center justify-center px-4 py-10 relative isolate">
       <div aria-hidden className="bg-anim">
         <div className="bg-orb orb-mint" />
         <div className="bg-orb orb-periwinkle" />
@@ -105,7 +101,7 @@ export default function ResetPassword({ mode = "forgot", token: initialToken = "
               {sent ? (
                 <div
                   className="rounded-xl p-4 text-sm leading-relaxed"
-                  style={{ background: "var(--color-accent-muted)", border: "1px solid rgba(109,245,227,0.25)", color: "var(--color-accent)" }}
+                  style={{ background: "var(--color-accent-muted)", border: "1px solid rgba(11,124,115,0.24)", color: "var(--color-accent)" }}
                   role="status"
                 >
                   If this email has an account, we sent a reset link. It expires in one hour.

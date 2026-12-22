@@ -30,22 +30,23 @@ export function Btn({
   const styles = {
     primary: {
       background: "var(--color-accent)",
-      color: "#101010",
-      boxShadow: "0 0 18px rgba(109,245,227,0.30)",
+      color: "#FFFFFF",
+      boxShadow: "inset 0 1px 0 rgba(255,255,255,0.22), 0 8px 18px -8px rgba(11,124,115,0.55)",
     },
     secondary: {
-      background: "transparent",
+      background: "rgba(255,255,255,0.58)",
       color: "var(--color-text-primary)",
       border: "1px solid var(--color-border-active)",
+      boxShadow: "inset 0 1px 0 rgba(255,255,255,0.9)",
     },
     ghost: {
       background: "transparent",
       color: "var(--color-text-secondary)",
     },
     danger: {
-      background: "transparent",
+      background: "rgba(180,35,79,0.07)",
       color: "var(--color-danger)",
-      border: "1px solid rgba(219,96,136,0.45)",
+      border: "1px solid rgba(180,35,79,0.32)",
     },
   };
   return (
@@ -60,8 +61,8 @@ export function Btn({
     >
       {busy ? (
         <span
-          className="w-3 h-3 rounded-full border-2 animate-spin"
-          style={{ borderColor: "rgba(0,0,0,0.25)", borderTopColor: "#101010" }}
+          className="w-3.5 h-3.5 rounded-full border-2 animate-spin"
+          style={{ borderColor: "currentColor", borderTopColor: "transparent", opacity: 0.75 }}
           aria-hidden="true"
         />
       ) : null}
@@ -101,8 +102,12 @@ export function Input({ id, value, onChange, placeholder, type = "text", autoCom
       autoComplete={autoComplete}
       inputMode={inputMode}
       onChange={(e) => onChange?.(e.target.value)}
-      className={`w-full bg-sunken text-heading text-sm rounded-lg px-3 py-2.5 outline-none transition-colors ${className}`}
-      style={{ border: "1px solid var(--color-border-subtle)" }}
+      className={`w-full text-heading text-sm rounded-xl px-3.5 py-2.5 outline-none transition-colors ${className}`}
+      style={{
+        background: "rgba(255,255,255,0.72)",
+        border: "1px solid var(--color-border-subtle)",
+        boxShadow: "inset 0 1px 2px rgba(16,44,38,0.05), inset 0 1px 0 rgba(255,255,255,0.7)",
+      }}
       {...rest}
     />
   );
@@ -114,8 +119,12 @@ export function Select({ id, value, onChange, children, className = "" }) {
       id={id}
       value={value}
       onChange={(e) => onChange?.(e.target.value)}
-      className={`w-full bg-sunken text-heading text-sm rounded-lg px-3 py-2.5 outline-none ${className}`}
-      style={{ border: "1px solid var(--color-border-subtle)" }}
+      className={`w-full text-heading text-sm rounded-xl px-3.5 py-2.5 outline-none ${className}`}
+      style={{
+        background: "rgba(255,255,255,0.72)",
+        border: "1px solid var(--color-border-subtle)",
+        boxShadow: "inset 0 1px 2px rgba(16,44,38,0.05), inset 0 1px 0 rgba(255,255,255,0.7)",
+      }}
     >
       {children}
     </select>
@@ -140,16 +149,16 @@ export function Toggle({ checked, onChange, label, hint, id }) {
         onClick={() => onChange(!checked)}
         className="shrink-0 w-11 h-6 rounded-full relative cursor-pointer transition-colors"
         style={{
-          background: checked ? "var(--color-accent-muted)" : "var(--color-sunken)",
-          border: `1px solid ${checked ? "var(--color-accent)" : "var(--color-border-active)"}`,
+          background: checked ? "var(--color-accent)" : "var(--color-sunken)",
+          border: `1px solid ${checked ? "var(--color-accent)" : "var(--color-border-subtle)"}`,
         }}
       >
         <span
           className="absolute top-1/2 -translate-y-1/2 w-4 h-4 rounded-full transition-all"
           style={{
-            left: checked ? 24 : 3,
-            background: checked ? "var(--color-accent)" : "var(--color-text-tertiary)",
-            boxShadow: checked ? "0 0 10px rgba(109,245,227,0.5)" : "none",
+            left: checked ? 25 : 3,
+            background: "#FFFFFF",
+            boxShadow: "0 1px 3px rgba(16,44,38,0.30)",
             transition: "left 0.18s ease, background 0.18s ease",
           }}
         />
@@ -176,8 +185,8 @@ export function Toaster() {
 
   const tone =
     item.tone === "error"
-      ? { color: "var(--color-danger)", border: "rgba(219,96,136,0.5)" }
-      : { color: "var(--color-accent)", border: "rgba(109,245,227,0.4)" };
+      ? { color: "var(--color-danger)", border: "rgba(180,35,79,0.32)" }
+      : { color: "var(--color-accent)", border: "rgba(11,124,115,0.28)" };
 
   return createPortal(
     <div
@@ -192,7 +201,7 @@ export function Toaster() {
           background: "var(--color-elevated)",
           color: tone.color,
           border: `1px solid ${tone.border}`,
-          boxShadow: "0 12px 34px rgba(0,0,0,0.55)",
+          boxShadow: "0 12px 34px -12px rgba(16,44,38,0.35)",
         }}
       >
         {item.message}

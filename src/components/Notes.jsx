@@ -4,116 +4,13 @@ import useBackdropClose from "../lib/useBackdropClose";
 import { api, getAccessToken } from "../lib/api";
 import { useGoalsStore } from "../store/useGoalsStore";
 import { IconClose } from "./Icons";
+import { makeExampleDays, isSeededTaskList } from "../lib/seedExamples";
 import { scopeKey } from "../lib/storageScope";
-import { makeExampleDays, isSeededDay, isSeededTaskList } from "../lib/seedExamples";
-
-const NOTES_BASE = "paceline-notes";
-const DAYS_BASE = "paceline-notes-days";
-const ROW_H = 30;
-
-const MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
-const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
-
-const monthKey = (y, m) => `${y}-${String(m).padStart(2, "0")}`;
-const monthDays = (key) => {
-  const [y, m] = String(key || "").split("-").map(Number);
-  return y && m ? new Date(y, m, 0).getDate() : 30;
-};
-const dk = (y, m, d) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-
-function dayLabel(dayKey) {
-  const [y, m, d] = (dayKey || "").split("-").map(Number);
-  if (!y || !m || !d) return "";
-  let suffix = "th";
-  if (d % 10 === 1 && d % 100 !== 11) suffix = "st";
-  else if (d % 10 === 2 && d % 100 !== 12) suffix = "nd";
-  else if (d % 10 === 3 && d % 100 !== 13) suffix = "rd";
-  return `${MONTHS[m - 1]} ${d}${suffix}, ${y}`;
-}
-
-function loadNotes() {
-  const key = scopeKey(NOTES_BASE);
-  // First visit for this identity: migrate legacy device-scope data (pre
-  // account-split) into this identity so existing notes are not lost.
-  if (localStorage.getItem(key) === null) {
-    try {
-      const rawLegacy = localStorage.getItem(NOTES_BASE);
-      if (rawLegacy !== null) {
-        const items = JSON.parse(rawLegacy);
-        if (Array.isArray(items)) return items.filter((n) => n && typeof n.text === "string");
-      }
-    } catch {
-      /* ignore malformed legacy data */
-    }
-  }
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return [];
-    const items = JSON.parse(raw);
-    if (!Array.isArray(items)) return [];
-    return items.filter((n) => n && typeof n.text === "string");
-  } catch {
-    return [];
-  }
-}
-
-// Per-day history of the checklist: { lastDay: "YYYY-MM-DD", map: { date: [{id,text,done}] }, seeded }.
-function loadDayRec() {
-  const key = scopeKey(DAYS_BASE);
-  try {
-    const raw = localStorage.getItem(key);
-    let obj = null;
-    if (raw !== null) {
-      obj = JSON.parse(raw);
-    } else {
-      // Migrate the pre-account-split blob into the active identity.
-      const rawLegacy = localStorage.getItem(DAYS_BASE);
-      if (rawLegacy !== null) obj = JSON.parse(rawLegacy);
-    }
-    if (obj && typeof obj === "object") {
-      return {
-        lastDay: typeof obj?.lastDay === "string" ? obj.lastDay : null,
-        map: obj?.map && typeof obj.map === "object" ? obj.map : {},
-        seeded: obj?.seeded === true,
-      };
-    }
-  } catch {
-    /* fall through to seed */
-  }
-  return { lastDay: todayKeyOf(), map: {}, seeded: false };
-}
-
-function todayKeyOf(d = new Date()) {
-  return dk(d.getFullYear(), d.getMonth() + 1, d.getDate());
-}
-
-const isDayKey = (k) => /^\d{4}-\d{2}-\d{2}$/.test(k);
-
-// Freeze a standing list into the day it was written for. `list` is what the
-// sheet currently holds; a stale `lastDay` means that list belongs to an older
-// day, not to today.
-function archiveInto(rec, list, day) {
-  if (!day || !Array.isArray(list) || list.length === 0) return { ...(rec?.map || {}) };
-  return {
-    ...(rec?.map || {}),
-    [day]: list.map((n) => ({ id: n.id, text: n.text, done: !!n.done })),
-  };
-}
-
-// Example days are a demo device's furniture. In a real account a fake day is
-// indistinguishable from work that was lost, so they are never seeded there —
-// and the ones older builds already wrote get pruned on load. A date only
-// counts as seeded when it matches the seeder's own date formula exactly
-// (tasks, count and ticks), so a day the user has edited stays theirs. The
-// formula is date-based, which catches months seeded by older builds too.
-function seededDatesToDrop(map, seeded) {
-  if (!seeded) return [];
-  const today = todayKeyOf();
-  return Object.keys(map || {}).filter((date) => isDayKey(date) && date < today && isSeededDay(date, map[date]));
-}
+import {
+  NOTES_BASE, DAYS_BASE, ROW_H, MONTHS, WEEKDAYS, dk, dayLabel, monthKey, monthDays, loadNotes, loadDayRec,
+  todayKeyOf, isDayKey, archiveInto, seededDatesToDrop,
+} from "../lib/notesStorage";
+import EditNote from "./notes/EditNote";
 
 export default function Notes() {
   // Server-backed sessions read/write through the API; localStorage stays the
@@ -487,10 +384,10 @@ export default function Notes() {
           onClick={() => setOpen(true)}
           className="flex items-center gap-2 px-4 py-3 rounded-full font-bold text-sm"
           style={{
-            background: "var(--color-elevated)",
+            background: "linear-gradient(145deg, rgba(255,255,255,0.92), rgba(247,252,250,0.82))",
             color: "var(--color-accent)",
-            border: "1px solid var(--color-border-active)",
-            boxShadow: "0 6px 24px rgba(0,0,0,0.45)",
+            border: "1px solid rgba(255,255,255,0.9)",
+            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.96), 0 0 0 1px rgba(16,44,38,0.07), 0 10px 26px -12px rgba(16,44,38,0.32)",
           }}
           aria-label="Open checklist"
           title="Checklist"
@@ -503,7 +400,7 @@ export default function Notes() {
           {notes.length > 0 && (
             <span
               className="fab-notes-count grid place-items-center min-w-[20px] h-5 px-1 rounded-full text-[11px] font-bold"
-              style={{ background: "var(--color-accent)", color: "#101010" }}
+              style={{ background: "var(--color-accent)", color: "#FFFFFF" }}
             >
               {doneCount}/{notes.length}
             </span>
@@ -514,7 +411,7 @@ export default function Notes() {
       {open && (
         <div
           className="notes-backdrop-in fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4"
-          style={{ background: "rgba(11,31,30,0.32)", backdropFilter: "blur(12px)" }}
+          style={{ background: "rgba(16,44,38,0.30)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }}
           {...backdrop}
         >
           <div
@@ -525,9 +422,9 @@ export default function Notes() {
             tabIndex={-1}
             className="notes-pop w-full max-w-[540px] max-h-[min(86%,760px)] sm:max-h-[84%] flex flex-col rounded-2xl overflow-hidden"
             style={{
-              border: "1px solid rgba(109,245,227,0.16)",
+              border: "1px solid rgba(255,255,255,0.9)",
               boxShadow:
-                "0 0 0 1px rgba(0,0,0,0.4), 0 30px 70px rgba(0,0,0,0.65), 0 6px 18px rgba(0,0,0,0.45), 0 0 40px rgba(109,245,227,0.10)",
+                "inset 0 1px 0 rgba(255,255,255,0.98), 0 0 0 1px rgba(16,44,38,0.06), 0 34px 80px -30px rgba(16,44,38,0.42)",
             }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -535,12 +432,12 @@ export default function Notes() {
             <div
               className="relative flex items-center justify-between gap-3 px-5 py-3"
               style={{
-                background: "linear-gradient(180deg, rgba(32,85,74,0.5), rgba(30,59,52,0.42))",
-                backdropFilter: "blur(18px) saturate(1.6)",
-                WebkitBackdropFilter: "blur(18px) saturate(1.6)",
+                background: "linear-gradient(180deg, rgba(255,255,255,0.88), rgba(247,252,250,0.78))",
+                backdropFilter: "blur(18px) saturate(1.4)",
+                WebkitBackdropFilter: "blur(18px) saturate(1.4)",
                 borderBottom: "1px solid var(--color-border-subtle)",
                 boxShadow:
-                  "inset 0 1px 0 rgba(229,246,240,0.07), 0 6px 16px rgba(0,0,0,0.35)",
+                  "inset 0 1px 0 rgba(255,255,255,0.96), 0 8px 18px -14px rgba(16,44,38,0.28)",
               }}
             >
               <div className="flex items-center gap-2.5 min-w-0">
@@ -549,7 +446,7 @@ export default function Notes() {
                   style={{
                     background: "var(--color-accent-muted)",
                     color: "var(--color-accent)",
-                    boxShadow: "0 0 16px rgba(109,245,227,0.35)",
+                    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.7)",
                   }}
                   aria-hidden="true"
                 >
@@ -564,7 +461,7 @@ export default function Notes() {
                     style={
                       view === "days"
                         ? { letterSpacing: "-0.01em" }
-                        : { color: "#8FFFF2", fontFamily: "var(--font-display)", letterSpacing: "-0.01em" }
+                        : { color: "var(--color-accent-strong)", fontFamily: "var(--font-display)", letterSpacing: "-0.01em" }
                     }
                   >
                     {view === "days" ? "Days history" : "Checklist"}
@@ -585,9 +482,9 @@ export default function Notes() {
                   title={view === "days" ? "Back to today's checklist" : "Saved days history"}
                   className="grid place-items-center w-7 h-7 rounded-lg cursor-pointer transition-colors"
                   style={{
-                    color: view === "days" ? "#101010" : "var(--color-accent)",
+                    color: view === "days" ? "#FFFFFF" : "var(--color-accent)",
                     background: view === "days" ? "var(--color-accent)" : "var(--color-sunken)",
-                    boxShadow: view === "days" ? "0 0 16px rgba(109,245,227,0.4)" : "none",
+                    boxShadow: view === "days" ? "0 4px 10px -4px rgba(11,124,115,0.42)" : "none",
                   }}
                 >
                   {view === "days" ? (
@@ -618,9 +515,9 @@ export default function Notes() {
                     title={editMode ? "Exit edit mode" : "Edit tasks"}
                     className="grid place-items-center w-7 h-7 rounded-lg cursor-pointer transition-colors"
                     style={{
-                      color: editMode ? "#101010" : "var(--color-accent)",
+                      color: editMode ? "#FFFFFF" : "var(--color-accent)",
                       background: editMode ? "var(--color-accent)" : "var(--color-sunken)",
-                      boxShadow: editMode ? "0 0 16px rgba(109,245,227,0.4)" : "none",
+                      boxShadow: editMode ? "0 4px 10px -4px rgba(11,124,115,0.42)" : "none",
                     }}
                   >
                     {editMode ? (
@@ -646,7 +543,7 @@ export default function Notes() {
               <span
                 aria-hidden="true"
                 className="absolute left-5 right-5 bottom-0 h-px"
-                style={{ background: "linear-gradient(90deg, transparent, rgba(109,245,227,0.5), transparent)" }}
+                style={{ background: "linear-gradient(90deg, transparent, rgba(11,124,115,0.35), transparent)" }}
               />
             </div>
 
@@ -655,9 +552,7 @@ export default function Notes() {
               <div
                 className="flex-1 overflow-y-auto"
                 style={{
-                  background: "var(--color-elevated)",
-                  backdropFilter: "blur(18px) saturate(1.6)",
-                  WebkitBackdropFilter: "blur(18px) saturate(1.6)",
+                  background: "linear-gradient(180deg, #FBFDFC, #F4F9F7)",
                   padding: 16,
                 }}
               >
@@ -694,7 +589,7 @@ export default function Notes() {
                           isFuture
                             ? "text-text-tertiary/50 cursor-default"
                             : "text-heading hover:bg-accent-muted cursor-pointer"
-                        } ${isSel ? "bg-accent text-navy-900 font-semibold" : isToday ? "ring-1 ring-accent" : ""}`}
+                        } ${isSel ? "bg-accent text-white font-semibold" : isToday ? "ring-1 ring-accent" : ""}`}
                         title={isFuture ? dayLabel(key) : saved ? `Open ${dayLabel(key)}` : `Look at ${dayLabel(key)}`}
                       >
                         <span>{d}</span>
@@ -735,8 +630,8 @@ export default function Notes() {
                               height: 16,
                               marginBottom: 7,
                               borderRadius: 4,
-                              border: "2px solid " + (n.done ? "#0E7A6B" : "var(--color-border-active)"),
-                              background: n.done ? "#0E7A6B" : "transparent",
+                              border: "2px solid " + (n.done ? "#0B7C73" : "var(--color-border-active)"),
+                              background: n.done ? "#0B7C73" : "transparent",
                             }}
                           >
                             {n.done && (
@@ -782,9 +677,9 @@ export default function Notes() {
                     title={`Copy ${dayLabel(carryDay)}'s ${carryTasks.length} tasks in, unchecked`}
                     className="px-3 py-1 rounded-full text-[11px] font-semibold cursor-pointer transition-colors"
                     style={{
-                      color: "#0E7A6B",
+                      color: "#0B7C73",
                       background: "#EDF6F3",
-                      border: "1px solid #0E7A6B",
+                      border: "1px solid #0B7C73",
                     }}
                   >
                     Bring last day's tasks
@@ -824,8 +719,8 @@ export default function Notes() {
                           height: 16,
                           marginBottom: 7,
                           borderRadius: 4,
-                          border: "2px solid " + (n.done ? "#0E7A6B" : "#C9BCA4"),
-                          background: n.done ? "#0E7A6B" : "transparent",
+                          border: "2px solid " + (n.done ? "#0B7C73" : "#C9BCA4"),
+                          background: n.done ? "#0B7C73" : "transparent",
                         }}
                         onClick={(e) => {
                           e.stopPropagation();
@@ -866,7 +761,7 @@ export default function Notes() {
                             title="Edit"
                             aria-label="Edit"
                             className="grid place-items-center w-6 h-6 rounded shrink-0 cursor-pointer opacity-50 hover:opacity-100"
-                            style={{ marginBottom: 4, color: "#0E7A6B" }}
+                            style={{ marginBottom: 4, color: "#0B7C73" }}
                           >
                             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                               <path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
@@ -880,7 +775,7 @@ export default function Notes() {
                             title="Delete"
                             aria-label="Delete"
                             className="grid place-items-center w-6 h-6 rounded shrink-0 cursor-pointer opacity-50 hover:opacity-100"
-                            style={{ marginBottom: 4, color: "#DB6088" }}
+                            style={{ marginBottom: 4, color: "#B4234F" }}
                           >
                             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                               <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6h14Z" />
@@ -901,12 +796,12 @@ export default function Notes() {
             <div
               className="px-5 py-3 flex items-center gap-2"
               style={{
-                background: "linear-gradient(180deg, rgba(32,85,74,0.5), rgba(30,59,52,0.42))",
-                backdropFilter: "blur(18px) saturate(1.6)",
-                WebkitBackdropFilter: "blur(18px) saturate(1.6)",
+                background: "linear-gradient(180deg, rgba(255,255,255,0.86), rgba(247,252,250,0.94))",
+                backdropFilter: "blur(18px) saturate(1.4)",
+                WebkitBackdropFilter: "blur(18px) saturate(1.4)",
                 borderTop: "1px solid var(--color-border-subtle)",
                 boxShadow:
-                  "inset 0 -1px 0 rgba(229,246,240,0.05), 0 -6px 16px rgba(0,0,0,0.35)",
+                  "inset 0 1px 0 rgba(255,255,255,0.92), 0 -8px 18px -14px rgba(16,44,38,0.24)",
               }}
             >
               <input
@@ -917,13 +812,17 @@ export default function Notes() {
                   if (e.key === "Enter") addNote();
                 }}
                 placeholder="Write a task… press Enter"
-                className="flex-1 bg-sunken text-heading text-sm rounded-lg px-3 py-2 outline-none min-w-0"
-                style={{ border: "1px solid var(--color-border-subtle)" }}
+                className="flex-1 text-heading text-sm rounded-xl px-3 py-2 outline-none min-w-0"
+                style={{
+                  background: "rgba(255,255,255,0.74)",
+                  border: "1px solid var(--color-border-subtle)",
+                  boxShadow: "inset 0 1px 2px rgba(16,44,38,0.05)",
+                }}
               />
               <button
                 onClick={addNote}
-                className="h-9 px-4 rounded-lg font-bold text-sm shrink-0 cursor-pointer"
-                style={{ background: "var(--color-accent)", color: "#101010" }}
+                className="btn-lift h-9 px-4 rounded-xl font-bold text-sm shrink-0 cursor-pointer"
+                style={{ background: "var(--color-accent)", color: "#FFFFFF" }}
               >
                 Add
               </button>
@@ -933,46 +832,5 @@ export default function Notes() {
         </div>
       )}
     </>
-  );
-}
-
-function EditNote({ initial, onSave, onCancel }) {
-  const [value, setValue] = useState(initial);
-  const ref = useRef(null);
-  const done = useRef(false);
-
-  useEffect(() => {
-    ref.current?.focus();
-    ref.current?.select();
-  }, []);
-
-  const commit = (save) => {
-    if (done.current) return;
-    done.current = true;
-    if (save && value.trim()) onSave(value.trim());
-    else onCancel();
-  };
-
-  return (
-    <div className="flex items-end gap-2.5" style={{ height: ROW_H, paddingBottom: 3 }}>
-      <input
-        ref={ref}
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        onKeyDown={(e) => {
-          e.stopPropagation();
-          if (e.key === "Enter") commit(true);
-          else if (e.key === "Escape") commit(false);
-        }}
-        onBlur={() => commit(true)}
-        className="flex-1 min-w-0 px-2 rounded-md text-[15px] outline-none"
-        style={{
-          background: "#EDF6F3",
-          border: "1px solid #0E7A6B",
-          color: "#33291B",
-          height: 24,
-        }}
-      />
-    </div>
   );
 }

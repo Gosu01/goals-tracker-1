@@ -12,14 +12,7 @@ const REPEAT_MS = 10_000;
 const SF =
   "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', system-ui, sans-serif";
 
-// Notification sounds, synthesized with the Web Audio API.
-const SOUNDS = [
-  { id: "tritone", name: "Tri-Tone", play: triTone },
-  { id: "chime", name: "Chime", play: chime },
-  { id: "dingdong", name: "Ding-Dong", play: dingDong },
-  { id: "calypso", name: "Calypso", play: calypso },
-  { id: "beep", name: "Beep", play: beep },
-];
+import { SOUNDS, fireIdle, hasNotifPerm, soundIdFrom, getCtx } from "../lib/pomodoroAudio";
 
 function pad2(n) {
   return String(n).padStart(2, "0");
@@ -75,7 +68,7 @@ function loadState() {
   };
 }
 
-function fmtClock(ms, withHours = false) {
+function fmtClock(ms) {
   ms = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(ms / 3600);
   const m = Math.floor((ms % 3600) / 60);
@@ -477,13 +470,13 @@ export default function Pomodoro() {
           onClick={() => setOpen(true)}
           className="flex items-center gap-2 px-4 py-3 rounded-full font-bold text-sm"
           style={{
-            background: "var(--color-elevated)",
+            background: "linear-gradient(145deg, rgba(255,255,255,0.92), rgba(247,252,250,0.82))",
             color: "var(--color-accent)",
-            border: "1px solid var(--color-border-active)",
+            border: "1px solid rgba(255,255,255,0.9)",
             boxShadow:
               livingRemaining !== null
-                ? "0 0 0 2px var(--color-accent), 0 6px 24px rgba(0,0,0,0.45)"
-                : "0 6px 24px rgba(0,0,0,0.45)",
+                ? "0 0 0 2px var(--color-accent), 0 10px 24px -10px rgba(16,44,38,0.34)"
+                : "inset 0 1px 0 rgba(255,255,255,0.96), 0 0 0 1px rgba(16,44,38,0.07), 0 10px 26px -12px rgba(16,44,38,0.32)",
             fontFamily: SF,
           }}
           aria-label="Open timer"
@@ -497,7 +490,7 @@ export default function Pomodoro() {
           {livingRemaining !== null && (
             <span
               className="fab-count grid place-items-center min-w-[22px] h-5 px-1.5 rounded-full text-[11px] font-bold tabular-nums shrink-0 whitespace-nowrap"
-              style={{ background: "var(--color-accent)", color: "#101010" }}
+              style={{ background: "var(--color-accent)", color: "#FFFFFF" }}
             >
               {fmtClock(livingRemaining, mode === "timer")}
             </span>
@@ -508,7 +501,7 @@ export default function Pomodoro() {
       {open && (
         <div
           className="notes-backdrop-in fixed inset-0 z-50 flex items-end justify-center p-3 pb-0 sm:items-center sm:p-4"
-          style={{ background: "rgba(11,31,30,0.32)", backdropFilter: "blur(12px)" }}
+          style={{ background: "rgba(16,44,38,0.30)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }}
           onClick={() => setOpen(false)}
         >
           <div
@@ -517,11 +510,14 @@ export default function Pomodoro() {
             aria-modal="true"
             aria-label={mode === "focus" ? "Focus timer" : "Timer"}
             tabIndex={-1}
-            className="notes-pop w-full overflow-hidden rounded-t-2xl sm:rounded-2xl flex flex-col"
+            className="notes-pop w-full overflow-hidden rounded-t-[26px] sm:rounded-[26px] flex flex-col"
             style={{
               maxWidth: 480,
               maxHeight: "90vh",
               fontFamily: SF,
+              background: "linear-gradient(145deg, rgba(255,255,255,0.98), rgba(247,252,250,0.94))",
+              border: "1px solid rgba(255,255,255,0.9)",
+              boxShadow: "inset 0 1px 0 rgba(255,255,255,0.98), 0 0 0 1px rgba(16,44,38,0.06), 0 34px 80px -30px rgba(16,44,38,0.42)",
             }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -534,12 +530,12 @@ export default function Pomodoro() {
               className="relative flex items-center justify-between gap-3 px-4 py-2.5"
               style={{
                 background: alert
-                  ? "linear-gradient(180deg, rgba(122,44,44,0.55), rgba(92,30,30,0.45))"
-                  : "linear-gradient(180deg, rgba(32,85,74,0.5), rgba(30,59,52,0.42))",
-                backdropFilter: "blur(18px) saturate(1.6)",
-                WebkitBackdropFilter: "blur(18px) saturate(1.6)",
+                  ? "linear-gradient(180deg, rgba(255,234,236,0.96), rgba(255,245,246,0.86))"
+                  : "linear-gradient(180deg, rgba(255,255,255,0.9), rgba(247,252,250,0.78))",
+                backdropFilter: "blur(18px) saturate(1.4)",
+                WebkitBackdropFilter: "blur(18px) saturate(1.4)",
                 borderBottom: "1px solid var(--color-border-subtle)",
-                boxShadow: "inset 0 1px 0 rgba(229,246,240,0.07), 0 6px 16px rgba(0,0,0,0.35)",
+                boxShadow: "inset 0 1px 0 rgba(255,255,255,0.96)",
               }}
             >
               <div className="flex items-center gap-2 min-w-0">
@@ -549,8 +545,8 @@ export default function Pomodoro() {
                     onClick={() => { setMode(m); dismissAlert(); }}
                     className="h-7 px-3 rounded-full text-[12px] font-bold cursor-pointer"
                     style={{
-                      background: mode === m ? "var(--color-accent)" : "var(--color-sunken)",
-                      color: mode === m ? "#101010" : "var(--color-text-secondary)",
+                      background: mode === m ? "var(--color-accent)" : "rgba(16,44,38,0.06)",
+                      color: mode === m ? "#FFFFFF" : "var(--color-text-secondary)",
                     }}
                   >
                     {m === "focus" ? "Focus" : "Timer"}
@@ -578,7 +574,7 @@ export default function Pomodoro() {
               <span
                 aria-hidden="true"
                 className="absolute left-4 right-4 bottom-0 h-px"
-                style={{ background: "linear-gradient(90deg, transparent, rgba(109,245,227,0.5), transparent)" }}
+                style={{ background: "linear-gradient(90deg, transparent, rgba(11,124,115,0.35), transparent)" }}
               />
             </div>
 
@@ -587,17 +583,17 @@ export default function Pomodoro() {
               <div
                 className="flex items-center justify-between gap-3 px-4 py-2.5"
                 style={{
-                  background: "linear-gradient(180deg, rgba(122,44,44,0.5), rgba(92,30,30,0.4))",
-                  borderBottom: "1px solid rgba(255,150,150,0.18)",
+                  background: "linear-gradient(180deg, rgba(255,234,236,0.96), rgba(255,245,246,0.86))",
+                  borderBottom: "1px solid rgba(180,35,79,0.16)",
                 }}
               >
-                <span className="text-[13px] font-semibold text-[#FFC7C7]">
+                <span className="text-[13px] font-semibold" style={{ color: "#8F1D3F" }}>
                   ⏰ {alert.label}
                 </span>
                 <button
                   onClick={dismissAlert}
-                  className="h-7 px-3 rounded-full text-[12px] font-bold cursor-pointer text-[#1A0B0B]"
-                  style={{ background: "#FF9F9F" }}
+                  className="h-7 px-3 rounded-full text-[12px] font-bold cursor-pointer"
+                  style={{ background: "#B4234F", color: "#FFFFFF" }}
                 >
                   Dismiss
                 </button>
@@ -666,12 +662,7 @@ export default function Pomodoro() {
   );
 }
 
-function fireIdle(id) {
-  const sound = SOUNDS.find((x) => x.id === id) || SOUNDS[0];
-  const ctx = getCtx();
-  if (ctx && ctx.state === "suspended") ctx.resume();
-  sound.play();
-}
+
 
 function RevealLabel({ children }) {
   return <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "var(--color-text-tertiary)" }}>{children}</span>;
@@ -679,7 +670,9 @@ function RevealLabel({ children }) {
 
 function FocusPanel(props) {
   const { phase, running, remaining, dur, workM, breakM, pomodoros, onToggle, onSkip, onSetWork, onSetBreak, onReset, soundId, onSound, notif, onNotif, repeat, onRepeat } = props;
-  const ringColor = phase === "work" ? "#FFB340" : "#4BE376";
+  const ringColor = phase === "work" ? "#B85616" : "#18794E";
+  const ringSoft = phase === "work" ? "rgba(184,86,22,0.10)" : "rgba(24,121,78,0.10)";
+  const ringLine = phase === "work" ? "rgba(184,86,22,0.26)" : "rgba(24,121,78,0.26)";
   const R = 105;
   const C = 2 * Math.PI * R;
   const frac = running ? (dur - remaining) / dur : 0;
@@ -690,14 +683,13 @@ function FocusPanel(props) {
     <div
       className="flex flex-col"
       style={{
-        background: "linear-gradient(180deg, rgba(26,46,42,0.96), rgba(18,32,29,0.98))",
-        backdropFilter: "blur(20px) saturate(1.3)",
+        background: "linear-gradient(180deg, rgba(255,255,255,0.5), rgba(247,252,250,0.24))",
       }}
     >
       <div className="flex items-center justify-center gap-2 pt-4">
         <span
           className="h-6 px-3 rounded-full text-[12px] font-bold grid place-items-center"
-          style={{ background: "rgba(255,179,64,0.14)", color: ringColor, border: "1px solid rgba(255,179,64,0.28)" }}
+          style={{ background: ringSoft, color: ringColor, border: `1px solid ${ringLine}` }}
         >
           {phase === "work" ? "Deep Work" : "Rest"}
         </span>
@@ -706,7 +698,7 @@ function FocusPanel(props) {
 
       <div className="relative grid place-items-center mx-auto" style={{ width: 236, height: 236, marginTop: 4 }}>
         <svg width="236" height="236" viewBox="0 0 236 236" style={{ transform: "rotate(-90deg)" }}>
-          <circle cx="118" cy="118" r={R} fill="none" stroke="rgba(109,245,227,0.08)" strokeWidth="12" />
+          <circle cx="118" cy="118" r={R} fill="none" stroke="rgba(16,44,38,0.09)" strokeWidth="12" />
           <circle
             cx="118" cy="118" r={R} fill="none"
             stroke={ringColor}
@@ -719,10 +711,16 @@ function FocusPanel(props) {
         </svg>
         <div
           className="absolute grid place-items-center rounded-full"
-          style={{ width: 190, height: 190, background: "rgba(6,16,14,0.72)", border: "1px solid rgba(109,245,227,0.14)" }}
+          style={{
+            width: 190,
+            height: 190,
+            background: "linear-gradient(160deg, #FFFFFF, #EFF8F5)",
+            border: "1px solid rgba(255,255,255,0.94)",
+            boxShadow: "inset 0 2px 6px rgba(16,44,38,0.05), 0 14px 30px -16px rgba(16,44,38,0.26)",
+          }}
         >
           <div className="flex flex-col items-center" style={{ fontVariantNumeric: "tabular-nums" }}>
-            <span className="text-[54px] font-semibold leading-none" style={{ color: "#EAFBF8", letterSpacing: "-0.02em" }}>
+            <span className="text-[54px] font-semibold leading-none" style={{ color: "var(--color-text-primary)", letterSpacing: "-0.02em" }}>
               {pad2(mm)}:{pad2(ss)}
             </span>
             <span className="mt-1.5 text-[11px] font-medium" style={{ color: "var(--color-text-tertiary)" }}>
@@ -736,21 +734,25 @@ function FocusPanel(props) {
         <button
           onClick={onToggle}
           className="h-10 px-6 rounded-full font-bold text-[14px] cursor-pointer"
-          style={{ background: "var(--color-accent)", color: "#101010", boxShadow: "0 0 22px rgba(109,245,227,0.35)" }}
+          style={{
+            background: "var(--color-accent)",
+            color: "#FFFFFF",
+            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.22), 0 8px 18px -8px rgba(11,124,115,0.5)",
+          }}
         >
           {running ? "Pause" : "Start"}
         </button>
         <button
           onClick={onSkip}
           className="h-10 px-4 rounded-full font-semibold text-[14px] cursor-pointer"
-          style={{ background: "var(--color-sunken)", color: "var(--color-text-secondary)", border: "1px solid var(--color-border-subtle)" }}
+          style={{ background: "rgba(255,255,255,0.58)", color: "var(--color-text-secondary)", border: "1px solid var(--color-border-subtle)" }}
         >
           Skip
         </button>
         <button
           onClick={onReset}
           className="h-10 w-10 grid place-items-center rounded-full cursor-pointer"
-          style={{ background: "var(--color-sunken)", color: "var(--color-text-secondary)", border: "1px solid var(--color-border-subtle)" }}
+          style={{ background: "rgba(255,255,255,0.58)", color: "var(--color-text-secondary)", border: "1px solid var(--color-border-subtle)" }}
           aria-label="Reset"
         >
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -762,8 +764,8 @@ function FocusPanel(props) {
 
       <div className="flex items-center justify-center gap-4 px-5 pt-4 pb-3">
         {[
-          { label: "Work", val: workM, set: onSetWork, color: "#FFB340" },
-          { label: "Rest", val: breakM, set: onSetBreak, color: "#4BE376" },
+          { label: "Work", val: workM, set: onSetWork, color: "#B85616" },
+          { label: "Rest", val: breakM, set: onSetBreak, color: "#18794E" },
         ].map((d) => (
           <div key={d.label} className="flex items-center gap-2">
             <span className="text-[11px] font-bold" style={{ color: d.color }}>{d.label}</span>
@@ -773,7 +775,7 @@ function FocusPanel(props) {
               style={{ background: "var(--color-sunken)", color: "var(--color-text-secondary)" }}
               aria-label={`- ${d.label}`}
             >−</button>
-            <span className="text-[14px] font-bold tabular-nums w-6 text-center" style={{ color: "#EAFBF8" }}>{d.val}</span>
+            <span className="text-[14px] font-bold tabular-nums w-6 text-center" style={{ color: "var(--color-text-primary)" }}>{d.val}</span>
             <button
               onClick={() => d.set(Math.min(120, d.val + 1))}
               className="w-6 h-6 rounded-full grid place-items-center font-bold cursor-pointer"
@@ -788,7 +790,7 @@ function FocusPanel(props) {
       {/* Alert options */}
       <div
         className="flex items-center justify-between gap-3 px-4 py-2.5 flex-wrap"
-        style={{ borderTop: "1px solid var(--color-border-subtle)", background: "rgba(6,16,14,0.4)" }}
+        style={{ borderTop: "1px solid var(--color-border-subtle)", background: "rgba(16,44,38,0.025)" }}
       >
         <RevealLabel>when time's up</RevealLabel>
         <div className="flex items-center gap-1.5 flex-wrap">
@@ -798,7 +800,7 @@ function FocusPanel(props) {
               onClick={() => onSound(sd.id)}
               className="h-6 px-2.5 rounded-full text-[11px] font-semibold cursor-pointer"
               style={{
-                background: soundId === sd.id ? "rgba(109,245,227,0.16)" : "var(--color-sunken)",
+                background: soundId === sd.id ? "var(--color-accent-muted)" : "rgba(255,255,255,0.5)",
                 border: soundId === sd.id ? "1px solid var(--color-accent)" : "1px solid var(--color-border-subtle)",
                 color: soundId === sd.id ? "var(--color-accent)" : "var(--color-text-secondary)",
               }}
@@ -832,7 +834,7 @@ function TimerPanel(props) {
   const ss = Math.floor((remaining % 60000) / 1000);
 
   return (
-    <div className="relative flex flex-col" style={{ background: "#000000" }}>
+    <div className="relative flex flex-col" style={{ background: "transparent" }}>
       {/* big black clock */}
       <div className="flex flex-col items-center pt-7 pb-6 px-4">
         <button
@@ -840,20 +842,20 @@ function TimerPanel(props) {
           aria-label="Fullscreen timer"
           title="Fullscreen flip clock"
           className="absolute top-3 right-3 grid place-items-center w-8 h-8 rounded-lg cursor-pointer"
-          style={{ color: "#A1A1A6", background: "#1C1C1E", border: "1px solid #2C2C2E" }}
+          style={{ color: "var(--color-text-secondary)", background: "rgba(16,44,38,0.05)", border: "1px solid var(--color-border-subtle)" }}
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3" />
           </svg>
         </button>
         <div className="flex items-end" style={{ fontVariantNumeric: "tabular-nums" }}>
-          <span className="timer-digits font-medium leading-none" style={{ color: "#FFFFFF", letterSpacing: "-0.03em" }}>{pad2(hh)}</span>
-          <span className="timer-digits font-medium leading-none pb-[2px]" style={{ color: "#FFFFFF", opacity: 0.9 }}>:</span>
-          <span className="timer-digits font-medium leading-none" style={{ color: "#FFFFFF", letterSpacing: "-0.03em" }}>{pad2(mm)}</span>
-          <span className="timer-digits font-medium leading-none pb-[2px]" style={{ color: "#FFFFFF", opacity: 0.9 }}>:</span>
-          <span className="timer-digits font-medium leading-none" style={{ color: "#FFFFFF", letterSpacing: "-0.03em" }}>{pad2(ss)}</span>
+          <span className="timer-digits font-medium leading-none" style={{ color: "var(--color-text-primary)", letterSpacing: "-0.03em" }}>{pad2(hh)}</span>
+          <span className="timer-digits font-medium leading-none pb-[2px]" style={{ color: "var(--color-text-primary)", opacity: 0.7 }}>:</span>
+          <span className="timer-digits font-medium leading-none" style={{ color: "var(--color-text-primary)", letterSpacing: "-0.03em" }}>{pad2(mm)}</span>
+          <span className="timer-digits font-medium leading-none pb-[2px]" style={{ color: "var(--color-text-primary)", opacity: 0.7 }}>:</span>
+          <span className="timer-digits font-medium leading-none" style={{ color: "var(--color-text-primary)", letterSpacing: "-0.03em" }}>{pad2(ss)}</span>
         </div>
-        <span className="mt-2 text-[13px] font-semibold" style={{ color: "#8E8E93" }}>
+        <span className="mt-2 text-[13px] font-semibold" style={{ color: "var(--color-text-tertiary)" }}>
           {running ? (endClock || "counting") : paused ? "paused" : "ready"}
         </span>
       </div>
@@ -870,18 +872,18 @@ function TimerPanel(props) {
               onClick={() => running ? null : bump(i, +1)}
               disabled={running}
               className="w-10 h-8 rounded-lg text-[15px] font-bold cursor-pointer disabled:opacity-30"
-              style={{ background: "#1C1C1E", color: "#EBEBF0" }}
+              style={{ background: "rgba(16,44,38,0.05)", color: "var(--color-text-primary)" }}
               aria-label={`+ ${d.label}`}
             >+</button>
-            <span className="text-[24px] font-medium tabular-nums w-12 text-center" style={{ color: "#FFFFFF" }}>{pad2(d.val)}</span>
+            <span className="text-[24px] font-medium tabular-nums w-12 text-center" style={{ color: "var(--color-text-primary)" }}>{pad2(d.val)}</span>
             <button
               onClick={() => running ? null : bump(i, -1)}
               disabled={running}
               className="w-10 h-8 rounded-lg text-[15px] font-bold cursor-pointer disabled:opacity-30"
-              style={{ background: "#1C1C1E", color: "#EBEBF0" }}
+              style={{ background: "rgba(16,44,38,0.05)", color: "var(--color-text-primary)" }}
               aria-label={`- ${d.label}`}
             >−</button>
-            <span className="text-[9px] font-semibold uppercase tracking-wider" style={{ color: "#8E8E93" }}>{d.label}</span>
+            <span className="text-[9px] font-semibold uppercase tracking-wider" style={{ color: "var(--color-text-tertiary)" }}>{d.label}</span>
           </div>
         ))}
       </div>
@@ -893,7 +895,7 @@ function TimerPanel(props) {
             onClick={() => running ? null : onSet(p.h, p.m, p.s)}
             disabled={running}
             className="h-7 px-3 rounded-full text-[12px] font-semibold cursor-pointer disabled:opacity-30"
-            style={{ background: "#1C1C1E", color: "#EBEBF0" }}
+            style={{ background: "rgba(16,44,38,0.05)", color: "var(--color-text-primary)" }}
           >
             {p.label}
           </button>
@@ -904,7 +906,7 @@ function TimerPanel(props) {
         <button
           onClick={running ? onStop : onStart}
           className="h-12 px-8 rounded-full font-bold text-[15px] cursor-pointer"
-          style={{ background: running ? "#FF453A" : "#30D158", color: "#000000" }}
+          style={{ background: running ? "#B4234F" : "var(--color-accent)", color: "#FFFFFF", boxShadow: "inset 0 1px 0 rgba(255,255,255,0.22), 0 8px 18px -8px rgba(16,44,38,0.35)" }}
         >
           {running ? "Stop" : paused ? "Resume" : "Start"}
         </button>
@@ -913,9 +915,9 @@ function TimerPanel(props) {
       {/* Alert options */}
       <div
         className="flex items-center justify-between gap-3 px-4 py-2.5 flex-wrap"
-        style={{ borderTop: "1px solid #2C2C2E", background: "#0A0A0C" }}
+        style={{ borderTop: "1px solid var(--color-border-subtle)", background: "rgba(16,44,38,0.025)" }}
       >
-        <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "#8E8E93" }}>when time's up</span>
+        <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "var(--color-text-tertiary)" }}>when time's up</span>
         <div className="flex items-center gap-1.5 flex-wrap">
           {SOUNDS.map((sd) => (
             <button
@@ -923,9 +925,9 @@ function TimerPanel(props) {
               onClick={() => onSound(sd.id)}
               className="h-6 px-2.5 rounded-full text-[11px] font-semibold cursor-pointer"
               style={{
-                background: soundId === sd.id ? "#22D3EE" : "#1C1C1E",
-                border: soundId === sd.id ? "1px solid #22D3EE" : "1px solid #2C2C2E",
-                color: soundId === sd.id ? "#000000" : "#EBEBF0",
+                background: soundId === sd.id ? "var(--color-accent-muted)" : "rgba(255,255,255,0.5)",
+                border: soundId === sd.id ? "1px solid var(--color-accent)" : "1px solid var(--color-border-subtle)",
+                color: soundId === sd.id ? "var(--color-accent)" : "var(--color-text-secondary)",
               }}
             >
               {sd.name}
@@ -933,12 +935,12 @@ function TimerPanel(props) {
           ))}
         </div>
       </div>
-      <div className="flex items-center justify-between gap-3 px-4 py-2.5" style={{ borderTop: "1px solid #2C2C2E", background: "#0A0A0C" }}>
+      <div className="flex items-center justify-between gap-3 px-4 py-2.5" style={{ borderTop: "1px solid var(--color-border-subtle)", background: "rgba(16,44,38,0.025)" }}>
         <div className="flex items-center gap-4">
           <ToggleRow label="Repeat" on={repeat} onToggle={onRepeat} />
           <ToggleRow label="Alerts" on={notif} onToggle={onNotif} />
         </div>
-        <span className="text-[10px]" style={{ color: "#8E8E93" }}>sound repeats until dismissed</span>
+        <span className="text-[10px]" style={{ color: "var(--color-text-tertiary)" }}>sound repeats until dismissed</span>
       </div>
     </div>
   );
@@ -967,7 +969,7 @@ function ToggleRow({ label, on, onToggle }) {
         role="switch"
         aria-checked={on}
         className="relative w-8 h-5 rounded-full transition-colors cursor-pointer"
-        style={{ background: on ? "#34C759" : "rgba(109,245,227,0.16)" }}
+        style={{ background: on ? "var(--color-accent)" : "rgba(16,44,38,0.14)" }}
       >
         <span
           className="absolute top-0.5 w-4 h-4 rounded-full bg-white shadow"
@@ -976,87 +978,4 @@ function ToggleRow({ label, on, onToggle }) {
       </button>
     </div>
   );
-}
-
-function hasNotifPerm() {
-  return typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted";
-}
-
-function soundIdFrom(s) {
-  return SOUNDS.some((x) => x.id === s.soundId) ? s.soundId : "tritone";
-}
-
-/* ---------- Web Audio alarm generators ---------- */
-
-let audioCtx = null;
-function getCtx() {
-  if (typeof window === "undefined") return null;
-  if (!audioCtx) {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return null;
-    audioCtx = new AC();
-  }
-  if (audioCtx.state === "suspended") audioCtx.resume();
-  return audioCtx;
-}
-
-function note(ctx, { freq, time, dur, type = "sine", gain = 0.2 }) {
-  const osc = ctx.createOscillator();
-  const g = ctx.createGain();
-  osc.type = type;
-  osc.frequency.value = freq;
-  g.gain.setValueAtTime(0.0001, time);
-  g.gain.exponentialRampToValueAtTime(gain, time + 0.02);
-  g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
-  osc.connect(g);
-  g.connect(ctx.destination);
-  osc.start(time);
-  osc.stop(time + dur + 0.05);
-}
-
-function triTone() {
-  const ctx = getCtx();
-  if (!ctx) return;
-  const t = ctx.currentTime;
-  [[880, 0], [740, 0.32], [587, 0.64]].forEach(([f, o], i) => {
-    note(ctx, { freq: f, time: t + o, dur: 0.5, gain: 0.16 });
-    note(ctx, { freq: f * 2, time: t + o, dur: 0.5, gain: 0.04, type: "sine" });
-    if (i === 2) note(ctx, { freq: f, time: t + o + 0.5, dur: 1.2, gain: 0.14 });
-  });
-}
-
-function chime() {
-  const ctx = getCtx();
-  if (!ctx) return;
-  const t = ctx.currentTime;
-  [[1046, 0], [1318, 0.12], [1568, 0.24]].forEach(([f, o]) => {
-    note(ctx, { freq: f, time: t + o, dur: 0.9, gain: 0.1, type: "sine" });
-    note(ctx, { freq: f * 2, time: t + o, dur: 0.8, gain: 0.03 });
-  });
-}
-
-function dingDong() {
-  const ctx = getCtx();
-  if (!ctx) return;
-  const t = ctx.currentTime;
-  note(ctx, { freq: 660, time: t, dur: 1.0, gain: 0.18 });
-  note(ctx, { freq: 523, time: t + 0.55, dur: 1.2, gain: 0.16 });
-}
-
-function calypso() {
-  const ctx = getCtx();
-  if (!ctx) return;
-  const t = ctx.currentTime;
-  [[784, 0], [659, 0.15], [587, 0.3], [523, 0.45], [587, 0.6], [659, 0.75]].forEach(([f, o]) => {
-    note(ctx, { freq: f, time: t + o, dur: 0.35, gain: 0.14, type: "triangle" });
-  });
-}
-
-function beep() {
-  const ctx = getCtx();
-  if (!ctx) return;
-  const t = ctx.currentTime;
-  for (let i = 0; i < 3; i++) {
-    note(ctx, { freq: 1200, time: t + i * 0.35, dur: 0.22, gain: 0.15, type: "square" });
-  }
 }

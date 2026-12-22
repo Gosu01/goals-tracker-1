@@ -88,14 +88,15 @@ export default function MonthPicker() {
         className="flex items-center gap-2 px-3 py-1.5 rounded-full cursor-pointer transition-all btn-lift"
         style={{
           background: "var(--color-accent-muted)",
-          border: "1px solid var(--color-border-active)",
+          border: "1px solid rgba(11,124,115,0.20)",
+          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.55)",
         }}
         title="Choose your month"
       >
         <span className="text-xs font-bold text-heading tracking-wide">
           {viewedMonthName} {viewedYear}
         </span>
-        <span className="text-[10px] font-semibold text-accent px-2 py-0.5 rounded-full hidden sm:inline" style={{ background: "rgba(109,245,227,0.12)" }}>
+        <span className="text-[10px] font-semibold text-accent px-2 py-0.5 rounded-full hidden sm:inline" style={{ background: "rgba(11,124,115,0.10)" }}>
           {daysTotal} days
         </span>
         <span className="text-text-tertiary text-xs" aria-hidden="true">▾</span>
@@ -105,11 +106,15 @@ export default function MonthPicker() {
         createPortal(
           <div
             className="fixed inset-0 z-50 flex items-center justify-center p-4"
-            style={{ background: "rgba(6,14,13,0.7)" }}
+            style={{ background: "rgba(16,44,38,0.28)", backdropFilter: "blur(8px)" }}
             onClick={() => setOpen(false)}
           >
           <div
-            className="relative w-full max-w-xs rounded-2xl border border-border-active bg-elevated p-4 shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Choose your month"
+            className="modal-panel relative w-full max-w-xs rounded-[24px] border border-white/80 bg-elevated p-4 shadow-2xl"
+            style={{ boxShadow: "inset 0 1px 0 rgba(255,255,255,0.96), 0 28px 64px -24px rgba(16,44,38,0.42)" }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-2">
@@ -136,7 +141,7 @@ export default function MonthPicker() {
                     key={key}
                     type="button"
                     onClick={() => selectMonth(i)}
-                    className={`relative rounded-md px-2 py-1.5 text-xs text-left transition-colors ${isSel ? "bg-accent text-navy-900 font-semibold" : "text-muted hover:bg-navy-600 hover:text-heading"}`}
+                    className={`relative rounded-lg px-2 py-2 text-xs text-left transition-colors ${isSel ? "bg-accent text-white font-semibold shadow-sm" : "text-muted hover:bg-navy-400 hover:text-heading"}`}
                   >
                     {m.slice(0, 3)}
                     {has && !isSel && (

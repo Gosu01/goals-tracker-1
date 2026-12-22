@@ -16,16 +16,15 @@ export default function AddCategoryButton({ onAdd }) {
   };
 
   return (
-    <div className="rounded-xl border border-dashed p-2 mt-1" style={{ borderColor: "var(--color-border-subtle)" }}>
+    <div className="mt-1 rounded-[22px]">
       {!open ? (
         <button
           onClick={() => setOpen(true)}
-          className="card card-lift btn-lift w-full rounded-xl px-4 py-4 flex items-center justify-center gap-3 text-base font-semibold text-heading"
-          style={{ background: "var(--color-sunken)" }}
+          className="card card-lift btn-lift w-full rounded-[22px] px-4 py-4 flex items-center justify-center gap-3 text-base font-semibold text-heading"
         >
           <span
-            className="w-8 h-8 rounded-full border border-dashed flex items-center justify-center text-xl leading-none"
-            style={{ borderColor: "var(--color-border-active)" }}
+            className="w-8 h-8 rounded-full flex items-center justify-center text-xl leading-none"
+            style={{ background: "var(--color-accent-muted)", color: "var(--color-accent)", border: "1px solid rgba(11,124,115,0.20)" }}
             aria-hidden="true"
           >
             +
@@ -33,14 +32,18 @@ export default function AddCategoryButton({ onAdd }) {
           Add category
         </button>
       ) : (
-        <form onSubmit={submit} className="slide-down flex flex-col gap-2">
+        <form onSubmit={submit} className="card slide-down p-4 flex flex-col gap-3">
           <input
             autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Category name"
-            className="w-full bg-sunken text-heading text-sm rounded-lg px-3 py-2 outline-none"
-            style={{ border: "1px solid var(--color-border-subtle)" }}
+            className="w-full text-heading text-sm rounded-xl px-3.5 py-2.5 outline-none"
+            style={{
+              background: "rgba(255,255,255,0.72)",
+              border: "1px solid var(--color-border-subtle)",
+              boxShadow: "inset 0 1px 2px rgba(16,44,38,0.05)",
+            }}
           />
           <div className="flex items-center justify-between">
             <div className="flex flex-wrap gap-2">
@@ -56,10 +59,11 @@ export default function AddCategoryButton({ onAdd }) {
                     background: CATEGORY_COLORS[key].hex,
                     borderColor:
                       key === "white"
-                        ? "rgba(229,246,240,0.3)"
-                        : "rgba(109,245,227,0.35)",
+                        ? "rgba(16,44,38,0.18)"
+                        : "rgba(255,255,255,0.85)",
+                    boxShadow: "0 0 0 1px rgba(16,44,38,0.08)",
                     outline: dotColor === key ? "2px solid var(--color-accent)" : "none",
-                    outlineOffset: 1,
+                    outlineOffset: 2,
                   }}
                 />
               ))}
@@ -68,17 +72,17 @@ export default function AddCategoryButton({ onAdd }) {
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="text-xs px-3 py-1.5 rounded-lg text-muted"
+                className="text-xs px-3 py-2 rounded-xl text-muted hover:text-heading transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={!name.trim()}
-                className="text-xs px-3 py-1.5 rounded-lg font-semibold"
+                className="btn-lift text-xs px-4 py-2 rounded-xl font-semibold"
                 style={{
                   background: "var(--color-accent)",
-                  color: "#000",
+                  color: "#FFFFFF",
                   opacity: name.trim() ? 1 : 0.5,
                 }}
               >

@@ -157,12 +157,12 @@ export function makeExamplePlanRows({ months = 3 } = {}) {
   const rows = [];
 
   const SAMPLE = [
-    { label: "Deep work block", catName: "Focus", color: "#6DF5E3", start: "09:00", end: "10:30" },
-    { label: "Gym", catName: "Health", color: "#4BE376", start: "18:00", end: "19:00" },
-    { label: "Arabic lesson", catName: "Study", color: "#FFB86C", start: "20:00", end: "20:45" },
-    { label: "Read", catName: "Personal", color: "#C39BFF", start: "22:00", end: "22:30" },
-    { label: "Groceries", catName: "Errands", color: "#F38BA8", start: "17:00", end: "17:30" },
-    { label: "Weekend walk", catName: "Health", color: "#A7F070", start: "07:30", end: "08:15" },
+    { label: "Deep work block", catName: "Focus", color: "#0B7C73", start: "09:00", end: "10:30" },
+    { label: "Gym", catName: "Health", color: "#2F7D4F", start: "18:00", end: "19:00" },
+    { label: "Arabic lesson", catName: "Study", color: "#B85616", start: "20:00", end: "20:45" },
+    { label: "Read", catName: "Personal", color: "#7A4C9E", start: "22:00", end: "22:30" },
+    { label: "Groceries", catName: "Errands", color: "#C23B6B", start: "17:00", end: "17:30" },
+    { label: "Weekend walk", catName: "Health", color: "#6B7D24", start: "07:30", end: "08:15" },
   ];
 
   for (let m = 0; m < months; m++) {

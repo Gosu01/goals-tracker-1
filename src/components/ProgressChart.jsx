@@ -4,15 +4,20 @@ import { useGoalsStore } from "../store/useGoalsStore";
 import { aggregateResultsPct } from "../lib/score";
 import { IconBolt, IconFire, IconCheckCircle } from "./Icons";
 
-const ACCENT = "#6DF5E3"; // mint — today marker
-const EXPECTED = "#9CA3AF"; // grey — should-be pace line
-const RESULT = "#FFA14D"; // orange — results progress (consistent across dashboard)
-const PINK = "#DB6088"; // pink — actual/executed progress
+const ACCENT = "#0B7C73"; // deep teal — today marker and ahead status
+const EXPECTED = "#5B746E"; // slate — should-be pace line
+const RESULT = "#B85616"; // burnt orange — results progress
+const PINK = "#B8325C"; // raspberry — actual/executed progress
 const STATUS_COLORS = {
-  AHEAD: "#6DF5E3",
-  BEHIND: "#DB6088",
-  "ON TRACK": "#87FF5F",
+  AHEAD: "#0B7C73",
+  BEHIND: "#B4234F",
+  "ON TRACK": "#18794E",
 };
+const GRID = "rgba(16, 44, 38, 0.10)";
+const AXIS = "#55706A";
+const SURFACE = "#FFFFFF";
+const TOOLTIP_BG = "#FFFFFF";
+const TOOLTIP_STROKE = "rgba(16, 44, 38, 0.14)";
 
 // upward progress chart (0 → 100%):
 //  - Execution: daily quality score, drawn only on days progress was made (ascending), live today point.
@@ -163,12 +168,7 @@ export default function ProgressChart({ logs, dashboard }) {
     : null;
 
   return (
-    <section className="card p-4" aria-label="Progress to goal" style={{
-      background: "linear-gradient(135deg, var(--color-elevated), var(--color-surface))",
-      border: "1px solid var(--color-border-active)",
-      position: "relative",
-      overflow: "hidden"
-    }}>
+    <section className="card p-4 sm:p-5" aria-label="Progress to goal" style={{ position: "relative", overflow: "hidden" }}>
       <div className="flex items-start justify-between gap-3 mb-3 flex-wrap">
         <div>
           <h2 className="text-xs font-bold text-heading tracking-wide leading-tight">
@@ -191,19 +191,7 @@ export default function ProgressChart({ logs, dashboard }) {
         <LegendItem dot color={ACCENT} label="Today" />
       </div>
 
-      <div className="relative">
-        <div className="absolute inset-0" style={{
-          pointerEvents: "none",
-          background: `linear-gradient(45deg, transparent, ${ACCENT}10, transparent)`,
-          transform: "rotate(45deg)",
-          width: "200%",
-          height: "200%",
-          top: "-50%",
-          left: "-50%",
-          animation: "chartGlow 6s ease-in-out infinite"
-        }}></div>
-
-        <svg
+      <div className="relative">        <svg
           ref={svgRef}
           viewBox={`0 0 ${w} ${hDesktop}`}
           className="w-full h-auto sm:block"
@@ -218,15 +206,15 @@ export default function ProgressChart({ logs, dashboard }) {
             <g key={pct}>
               <line
                 x1={pad.left} y1={y(pct)} x2={w - pad.right} y2={y(pct)}
-                stroke="rgba(229,246,240,0.07)" strokeWidth="1" strokeDasharray="2 3"
+                stroke={GRID} strokeWidth="1" strokeDasharray="2 3"
               />
               <text
                 x={pad.left - 6}
                 y={y(pct)}
                 textAnchor="end"
                 dominantBaseline="middle"
-                fill="#5A756E"
-                fontSize="5"
+                fill={AXIS}
+                fontSize="7"
                 fontWeight="600"
               >
                 {pct}%
@@ -235,13 +223,13 @@ export default function ProgressChart({ logs, dashboard }) {
           ))}
 
           {/* Area fill under the actual/executed line */}
-          <path d={areaPath} fill="rgba(219,96,136,0.10)" />
+          <path d={areaPath} fill="rgba(184, 50, 92, 0.08)" />
 
           {/* Day 0 origin: the "haven't started" anchor at 0% */}
-          <circle cx={x(origin.day)} cy={y(origin.value)} r="2" fill={EXPECTED} stroke="#0E1817" strokeWidth="0.8" />
+          <circle cx={x(origin.day)} cy={y(origin.value)} r="2" fill={EXPECTED} stroke={SURFACE} strokeWidth="1" />
 
           {/* Should be: dashed grey, straight 0% → 100% pace */}
-          <path d={expectedPath} stroke={EXPECTED} strokeWidth="1" strokeDasharray="3 5" fill="none" strokeLinecap="round" strokeLinejoin="round" opacity="0.55" />
+          <path d={expectedPath} stroke={EXPECTED} strokeWidth="1.2" strokeDasharray="3 5" fill="none" strokeLinecap="round" strokeLinejoin="round" opacity="0.8" />
 
           {/* Results line */}
           <path d={resultsPath} stroke={RESULT} strokeWidth="1" fill="none" strokeLinecap="round" strokeLinejoin="round" opacity="0.9" />
@@ -255,7 +243,7 @@ export default function ProgressChart({ logs, dashboard }) {
               fill="none"
               strokeLinecap="round"
               strokeLinejoin="round"
-              style={{ filter: `drop-shadow(0 0 4px ${PINK}88)` }}
+              style={{ filter: "drop-shadow(0 1px 1px rgba(16,44,38,0.18))" }}
             />
           ) : null}
 
@@ -271,7 +259,7 @@ export default function ProgressChart({ logs, dashboard }) {
               prev = p.value;
             }
             return [...dotDays].map(([day, val]) => (
-              <circle key={`e-${day}`} cx={x(day)} cy={y(val)} r="1.8" fill={PINK} stroke="#0E1817" strokeWidth="1" />
+              <circle key={`e-${day}`} cx={x(day)} cy={y(val)} r="1.9" fill={PINK} stroke={SURFACE} strokeWidth="1" />
             ));
           })()}
 
@@ -284,7 +272,7 @@ export default function ProgressChart({ logs, dashboard }) {
               if (showLiveToday && p.day === today) continue;
               if (p.results > prev) {
                 out.push(
-                  <circle key={`r-${p.day}`} cx={x(p.day)} cy={y(p.results)} r="1.8" fill={RESULT} stroke="#0E1817" strokeWidth="1" />,
+                  <circle key={`r-${p.day}`} cx={x(p.day)} cy={y(p.results)} r="1.9" fill={RESULT} stroke={SURFACE} strokeWidth="1" />,
                 );
               }
               prev = p.results;
@@ -295,18 +283,18 @@ export default function ProgressChart({ logs, dashboard }) {
           {/* Today's live points: only while the current day is in progress */}
           {showLiveToday ? (
             <>
-              {/* Execution: pink with turquoise border */}
-              <circle cx={x(today)} cy={y(liveScore)} r="3" fill={PINK} stroke={ACCENT} strokeWidth="1" />
+              {/* Execution: raspberry with teal ring */}
+              <circle cx={x(today)} cy={y(liveScore)} r="3.2" fill={PINK} stroke={ACCENT} strokeWidth="1.2" />
               {/* Expected: centered on the should-be line */}
-              <circle cx={x(today)} cy={y(expectedToday)} r="2.4" fill={ACCENT} stroke="#0E1817" strokeWidth="1" />
+              <circle cx={x(today)} cy={y(expectedToday)} r="2.5" fill={ACCENT} stroke={SURFACE} strokeWidth="1" />
               {/* Results */}
-              <circle cx={x(today)} cy={y(resultsPct)} r="2.2" fill={RESULT} stroke="#0E1817" strokeWidth="1" />
+              <circle cx={x(today)} cy={y(resultsPct)} r="2.4" fill={RESULT} stroke={SURFACE} strokeWidth="1" />
             </>
           ) : null}
 
           {/* X-axis ticks */}
           {ticks.map((d) => (
-            <text key={d} x={x(d)} y={xLabelY} textAnchor="middle" fill="#5A756E" fontSize="5" fontWeight="600">
+            <text key={d} x={x(d)} y={xLabelY} textAnchor="middle" fill={AXIS} fontSize="7" fontWeight="600">
               {d}
             </text>
           ))}
@@ -324,17 +312,17 @@ export default function ProgressChart({ logs, dashboard }) {
             const rowH = 16;
             return (
               <g>
-                <rect x={tx - 62} y={ty} width="124" height={54 + rows.length * rowH} rx="8" fill="#102221" stroke="rgba(229,246,240,0.1)" />
-                <text x={tx} y={ty + 14} textAnchor="middle" fill="#E5F6F0" fontSize="10" fontWeight="700">
+                <rect x={tx - 66} y={ty} width="132" height={58 + rows.length * rowH} rx="10" fill={TOOLTIP_BG} stroke={TOOLTIP_STROKE} style={{ filter: "drop-shadow(0 6px 12px rgba(16,44,38,0.16))" }} />
+                <text x={tx} y={ty + 16} textAnchor="middle" fill="#102622" fontSize="11" fontWeight="700">
                   Day {d}
                 </text>
                 {rows.map((r, i) => (
                   <g key={r.label}>
-                    <line x1={tx - 54} x2={tx - 42} y1={ty + 25 + i * rowH} y2={ty + 25 + i * rowH} stroke={r.color} strokeWidth="1" strokeLinecap="round" />
-                    <text x={tx - 36} y={ty + 28 + i * rowH} textAnchor="start" fill="#8FA8A3" fontSize="9">
+                    <line x1={tx - 56} x2={tx - 44} y1={ty + 28 + i * rowH} y2={ty + 28 + i * rowH} stroke={r.color} strokeWidth="1.5" strokeLinecap="round" />
+                    <text x={tx - 38} y={ty + 31 + i * rowH} textAnchor="start" fill="#405B55" fontSize="10">
                       {r.label}
                     </text>
-                    <text x={tx + 32} y={ty + 28 + i * rowH} textAnchor="end" fill={r.color} fontSize="9" fontWeight="700">
+                    <text x={tx + 36} y={ty + 31 + i * rowH} textAnchor="end" fill={r.color} fontSize="10" fontWeight="700">
                       {r.value}
                     </text>
                   </g>
@@ -396,7 +384,7 @@ function LegendItem({ color, label, stroke, dot, dashed }) {
   return (
     <div className="flex items-center gap-2">
       {dot ? (
-        <span className="w-2 h-2 rounded-full" style={{ background: color, boxShadow: `0 0 8px ${color}55` }} />
+        <span className="w-2 h-2 rounded-full" style={{ background: color }} />
       ) : (
         <span
           className="w-5 inline-block"

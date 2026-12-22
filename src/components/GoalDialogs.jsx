@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Modal from "./Modal";
 import { Btn, Field, Input, Select } from "./ui";
 import { useGoalsStore } from "../store/useGoalsStore";
@@ -262,23 +262,22 @@ export function EditGoalDialog({ kind, categoryId, index, onClose }) {
   const category = categories.find((c) => c.id === categoryId);
   const item = category ? (kind === "action" ? category.actions?.[index] : category.results?.[index]) : null;
 
-  const [form, setForm] = useState(null);
-
-  useEffect(() => {
-    if (!item) return;
-    setForm({
-      type: kind,
-      name: item.label || "",
-      target: String(item.target ?? ""),
-      unit: item.unit || "",
-      oneTime:
-        kind === "action"
-          ? item.actionType === "check"
-          : (item.resultType || (item.invert ? "check" : "count")) === "check",
-      resetType: item.resetType || "monthly",
-      categoryId,
-    });
-  }, [item, kind, categoryId]);
+  const [form, setForm] = useState(() =>
+    item
+      ? {
+          type: kind,
+          name: item.label || "",
+          target: String(item.target ?? ""),
+          unit: item.unit || "",
+          oneTime:
+            kind === "action"
+              ? item.actionType === "check"
+              : (item.resultType || (item.invert ? "check" : "count")) === "check",
+          resetType: item.resetType || "monthly",
+          categoryId,
+        }
+      : null
+  );
 
   const otherCategories = useMemo(
     () => categories.filter((c) => !c.isRewards && c.id !== categoryId),
@@ -492,11 +491,7 @@ export function LogProgressDialog({ kind, categoryId, index, onClose }) {
 
   const category = categories.find((c) => c.id === categoryId);
   const item = category ? (kind === "action" ? category.actions?.[index] : category.results?.[index]) : null;
-  const [value, setValue] = useState(null);
-
-  useEffect(() => {
-    if (item) setValue(String(item.current ?? 0));
-  }, [item]);
+  const [value, setValue] = useState(() => String(item?.current ?? 0));
 
   if (!item) return null;
 
@@ -660,6 +655,7 @@ export function DialogHost() {
   if (dialog.type === "edit-goal") {
     return (
       <EditGoalDialog
+        key={`${dialog.kind}:${dialog.categoryId}:${dialog.index}`}
         kind={dialog.kind}
         categoryId={dialog.categoryId}
         index={dialog.index}
@@ -695,7 +691,13 @@ export function DialogHost() {
   }
   if (dialog.type === "log-progress") {
     return (
-      <LogProgressDialog kind={dialog.kind} categoryId={dialog.categoryId} index={dialog.index} onClose={close} />
+      <LogProgressDialog
+        key={`${dialog.kind}:${dialog.categoryId}:${dialog.index}`}
+        kind={dialog.kind}
+        categoryId={dialog.categoryId}
+        index={dialog.index}
+        onClose={close}
+      />
     );
   }
   if (dialog.type === "delete-account") {

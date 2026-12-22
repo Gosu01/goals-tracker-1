@@ -28,18 +28,21 @@ export default function Modal({
   className = "",
 }) {
   const panelRef = useRef(null);
-  const [rendered, setRendered] = useState(false);
-  const [leaving, setLeaving] = useState(false);
   const [dragY, setDragY] = useState(0);
   // Parents pass fresh inline callbacks on every keystroke. Keeping them in
   // refs keeps requestClose stable, so the focus trap (which depends on it)
   // does not tear down and steal focus while the user types.
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
   const confirmRef = useRef(confirmClose);
-  confirmRef.current = confirmClose;
   const autoId = useId();
   const titleId = labelId || `dlg-title-${autoId}`;
+
+  // Keep the latest callbacks in refs after commit so requestClose stays stable
+  // and the focus trap does not tear down while a controlled input re-renders.
+  useEffect(() => {
+    onCloseRef.current = onClose;
+    confirmRef.current = confirmClose;
+  });
 
   const requestClose = useCallback(() => {
     const confirm = confirmRef.current;
@@ -48,25 +51,9 @@ export default function Modal({
   }, []);
   const backdrop = useBackdropClose(requestClose);
 
-  // Mount / unmount with a short exit animation.
-  useEffect(() => {
-    if (open) {
-      setRendered(true);
-      setLeaving(false);
-      return undefined;
-    }
-    if (!rendered) return undefined;
-    setLeaving(true);
-    const t = setTimeout(() => {
-      setRendered(false);
-      setLeaving(false);
-    }, 190);
-    return () => clearTimeout(t);
-  }, [open, rendered]);
-
   // Lock the page behind the dialog and trap the focus inside it.
   useEffect(() => {
-    if (!rendered) return undefined;
+    if (!open) return undefined;
     const previous = document.activeElement;
     const body = document.body;
     const prevOverflow = body.style.overflow;
@@ -115,7 +102,7 @@ export default function Modal({
       body.style.overflow = prevOverflow;
       if (previous && typeof previous.focus === "function") previous.focus();
     };
-  }, [rendered, requestClose]);
+  }, [open, requestClose]);
 
   // Drag-to-dismiss on the mobile sheet handle.
   const dragRef = useRef(null);
@@ -137,14 +124,14 @@ export default function Modal({
     setDragY(0);
   };
 
-  if (!rendered) return null;
+  if (!open) return null;
 
   const widths = { sm: "sm:max-w-[380px]", md: "sm:max-w-[440px]", lg: "sm:max-w-[620px]" };
 
   return createPortal(
     <div
       className="modal-backdrop fixed inset-0 z-[80] flex items-end sm:items-center justify-center"
-      style={{ background: "rgba(8, 20, 19, 0.62)", backdropFilter: "blur(10px)" }}
+      style={{ background: "rgba(16,44,38,0.28)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }}
       {...backdrop}
     >
       <div

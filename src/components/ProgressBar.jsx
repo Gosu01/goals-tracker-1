@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useGoalsStore } from "../store/useGoalsStore";
 import { IconInbox } from "./Icons";
 
-const EXEC_PINK = "#DB6088";
+const EXEC_PINK = "#B8325C";
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
@@ -59,9 +59,9 @@ export default function ProgressBar() {
   const status = !hasData ? "empty" : diff >= 1 ? "AHEAD" : diff <= -1 ? "BEHIND" : "ON TRACK";
   const STATUS_WORDS = { AHEAD: "Ahead", "ON TRACK": "On Track", BEHIND: "Behind", empty: "No data" };
   const STATUS_COLORS = {
-    AHEAD: "#6DF5E3",
-    "ON TRACK": "#87FF5F",
-    BEHIND: "#DB6088",
+    AHEAD: "#0B7C73",
+    "ON TRACK": "#18794E",
+    BEHIND: "#B4234F",
     empty: "var(--color-text-tertiary)",
   };
   const statusWord = STATUS_WORDS[status];
@@ -69,8 +69,8 @@ export default function ProgressBar() {
 
   const delta = diff;
   const deltaColor = !hasData ? "var(--color-text-tertiary)"
-    : delta >= 1 ? "#6DF5E3"
-    : delta <= -1 ? "#DB6088"
+    : delta >= 1 ? "#0B7C73"
+    : delta <= -1 ? "#B4234F"
     : "var(--color-text-tertiary)";
 
   return (
@@ -78,32 +78,19 @@ export default function ProgressBar() {
       className="card card-lift p-6"
       aria-label="Execution score"
       style={{
-        background: "linear-gradient(135deg, var(--color-elevated), var(--color-surface))",
-        border: "1px solid var(--color-border-active)",
         position: "relative",
         overflow: "hidden",
-        opacity: hasData ? 1 : 0.55,
+        opacity: hasData ? 1 : 0.62,
         transition: "opacity 0.2s",
       }}
     >
-      <div className="absolute inset-0" style={{
-        pointerEvents: "none",
-        background: `linear-gradient(45deg, transparent, ${EXEC_PINK}20, transparent)`,
-        transform: "rotate(45deg)",
-        width: "200%",
-        height: "200%",
-        top: "-50%",
-        left: "-50%",
-        animation: "glowMove 4s ease-in-out infinite",
-      }}></div>
-
       <div className="relative z-10 flex items-center justify-between mb-4">
         <span className="caption" style={{ color: "var(--color-text-tertiary)" }}>
           Execution score
         </span>
         <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full" style={{
-          background: !isLive ? "rgba(255,161,77,0.15)" : "var(--color-accent-muted)",
-          color: !isLive ? "#FFA14D" : "var(--color-accent)",
+          background: !isLive ? "rgba(184,86,22,0.10)" : "var(--color-accent-muted)",
+          color: !isLive ? "#A34B12" : "var(--color-accent)",
           letterSpacing: "0.04em",
         }} title="Month shown below is set from the header">
           {title}{hasData ? ` · Day ${monthStats.daysCompleted}/${daysTotal}` : ` · Day 0/${daysTotal}`}
@@ -118,8 +105,6 @@ export default function ProgressBar() {
                 color: deltaColor,
                 fontSize: "64px",
                 letterSpacing: "-0.03em",
-                textShadow: `0 0 16px ${deltaColor}40`,
-                filter: `drop-shadow(0 0 8px ${deltaColor}30)`,
               }}>
                 {delta === 0 ? "±0" : delta > 0 ? `+${delta}` : delta}
                 <span style={{ fontSize: 28, color: deltaColor, fontWeight: 500, marginLeft: 4 }}>%</span>
@@ -138,7 +123,6 @@ export default function ProgressBar() {
               style={{
                 width: `${Math.min(monthStats.actual, 100)}%`,
                 background: EXEC_PINK,
-                boxShadow: `0 0 8px ${EXEC_PINK}40`,
               }}
             />
             <span
@@ -153,7 +137,7 @@ export default function ProgressBar() {
                 background: "var(--color-grey)",
                 borderRadius: "2px",
                 transform: "rotate(45deg)",
-                boxShadow: "0 0 5px var(--color-grey), 0 0 12px var(--color-grey-dim)",
+                boxShadow: "0 1px 3px rgba(16,44,38,0.22)",
                 zIndex: 2,
               }}
             />

@@ -23,3 +23,18 @@ Each month's layout is saved as a snapshot, so you can look back at past months,
 ## Architecture (short version)
 
 Two independent npm packages: the root **frontend** (Vite + React 19 + Tailwind v4 + Zustand) and `server/` (Express + Prisma on Postgres). Guest mode runs offline in `localStorage`; the server is optional sync. The scoring math is mirrored on both sides and must be kept in sync.
+
+## Design
+
+The interface uses a light **Liquid Glass** theme: pale sea-glass canvas, frosted white surfaces, deep teal accent (`#0B7C73`) and printed-paper tones reserved for the print report and notes. Tokens, blur fallbacks and reduced-motion rules live in `src/index.css`. Blur is applied only to key surfaces and disabled on touch/small screens; `prefers-reduced-transparency` falls back to solid fills.
+
+## Verification
+
+```bash
+npm run lint          # oxlint
+npm test              # Vitest: score parity + store behavior
+cd server && npm test # server node:test suite
+npm run build         # production bundle
+```
+
+`.github/workflows/deploy.yml` runs lint, both test suites and build before deploying to GitHub Pages. `.github/workflows/ci.yml` runs the same checks on pull requests and non-master branches.

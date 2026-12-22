@@ -94,7 +94,7 @@ function metricsOf(user, logs, elapsedCount, expected) {
  * ProgressLog. Runs once per challenge and bumps setupRev so both clients
  * refresh their dashboards.
  */
-async function startReset(me, act, today) {
+async function startReset(me, act) {
   const meCh = normalizeChallenge(me.settings);
   const partner = await prisma.user.findUnique({
     where: { id: act.partnerId },
@@ -341,7 +341,7 @@ async function buildStatus(me, allowReset = true) {
   // Day 1: zero both accounts once, then re-read me and continue without
   // risking another reset pass.
   if (allowReset && !act.startResetDone && today >= startDate && today <= endDate) {
-    await startReset(me, act, today);
+    await startReset(me, act);
     const fresh = await prisma.user.findUnique({ where: { id: me.id }, select: userSelect });
     if (fresh) return buildStatus(fresh, false);
   }

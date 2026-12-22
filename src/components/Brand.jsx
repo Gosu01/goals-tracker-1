@@ -15,8 +15,8 @@ export function BrandMark({ size = 18, className = "" }) {
         width: box,
         height: box,
         borderRadius: Math.round(box * 0.32),
-        background: "#0B1514",
-        boxShadow: "0 0 18px rgba(109,245,227,0.3)",
+        background: "#FFFFFF",
+        boxShadow: "inset 0 0 0 1px rgba(16,44,38,0.08), 0 4px 12px -4px rgba(16,44,38,0.22)",
       }}
       aria-hidden="true"
     >
@@ -53,7 +53,7 @@ export default function Brand({ size = "md", withMark = true, className = "" }) 
           fontWeight: 700,
           letterSpacing: "-0.02em",
           color: "var(--color-accent)",
-          filter: "drop-shadow(0 0 14px rgba(109,245,227,0.25))",
+          filter: "drop-shadow(0 1px 1px rgba(16,44,38,0.12))",
         }}
       >
         {BRAND.name}

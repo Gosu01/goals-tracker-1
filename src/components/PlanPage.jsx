@@ -1,205 +1,35 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePlanStore } from "../store/usePlanStore";
 import { IconPencil } from "./Icons";
-
-const HOUR_START = 0;   // first visible hour (full day)
-const HOUR_END = 24;    // last visible hour
-const HOUR_PX = 60;     // grid height per hour (px)
-const GRID_START_MIN = HOUR_START * 60;
-const GRID_END_MIN = HOUR_END * 60;
-const GRID_TOTAL_MIN = GRID_END_MIN - GRID_START_MIN;
-const SNAP_MIN = 5; // fine-grained moves so times aren't locked to quarter hours
-
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-const REPEATS = [
-  { value: "today", label: "Only this day" },
-  { value: "weekly", label: "Every week — pick a day" },
-  { value: "daily", label: "All days (every day)" },
-  { value: "thisweek", label: "This week" },
-  { value: "monthly", label: "Every month" },
-];
-
-const TYPE_COLORS = { action: "#6DF5E3", result: "#A4D2EC" };
-const BLOCK_COLORS = [
-  "#6DF5E3",
-  "#A4D2EC",
-  "#F38BA8",
-  "#FFB86C",
-  "#A7F070",
-  "#C39BFF",
-  "#7FD8FF",
-  "#FF8A8A",
-  // more alive
-  "#FF4D8D",
-  "#B44CFF",
-  "#4D8DFF",
-  "#22E5D8",
-  "#63E94F",
-  "#FFE14D",
-  "#FF6B35",
-  "#FF3B47",
-  "#FF2E9A",
-  "#FFAA6B",
-  "#C9A7FF",
-  "#3D7BFF",
-  // your 13 colors
-  "#E53935",
-  "#FB8C00",
-  "#FDD835",
-  "#43A047",
-  "#1E9E9E",
-  "#3F51B5",
-  "#8E24AA",
-  "#C9A227",
-  "#F8BBD0",
-  "#C0C0C0",
-  "#B87333",
-  "#B76E79",
-];
-
-const pad2 = (n) => String(n).padStart(2, "0");
-const hms = (min) => `${pad2(Math.floor(min / 60))}:${pad2(min % 60)}`;
-
-const dayKey = (d) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-
-const parseDay = (key) => {
-  const [y, m, d] = key.split("-").map(Number);
-  return new Date(y, m - 1, d);
-};
-
-const addDays = (d, n) => {
-  const c = new Date(d);
-  c.setDate(c.getDate() + n);
-  return c;
-};
-
-const mondayOf = (d) => {
-  const c = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  const dow = c.getDay() === 0 ? 7 : c.getDay();
-  return addDays(c, 1 - dow);
-};
-
-const toMin = (t) => {
-  const [h, m] = String(t || "").split(":").map(Number);
-  return (h || 0) * 60 + (m || 0);
-};
-
-const snap = (min, step = SNAP_MIN) => Math.round(min / step) * step;
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-
-// Hour strip runs top = 01:00 am down to bottom = 00:00, full 24h wrapped.
-const topPct = (min) => dispOfMin(min) / GRID_TOTAL_MIN * 100;
-
-// Strip position: 0 = 01:00 am, rising downward, 1440 = (wrap) 01:00 am next cycle.
-const dispOfMin = (min) => ((min - 60) % 1440 + 1440) % 1440;
-// Real clock minutes for a strip position.
-const minOfDisp = (disp) => (disp + 60) % 1440;
-
-// "00:00" at the bottom, then 12h am/pm labels reading down from 01:00 am.
-const hourLabel = (h) => {
-  if (h === 0 || h % 24 === 0) return "00:00";
-  const h12 = h % 12 === 0 ? 12 : h % 12;
-  return `${pad2(h12)}:00 ${h < 12 ? "am" : "pm"}`;
-};
-
-// Visible order of hour bands top-to-bottom: 01:00, 02:00, ..., 23:00, 00:00.
-const ringHours = Array.from({ length: 24 }, (_, i) => (i + 1) % 24);
-
-// Day keys in [winStart, winEnd] that a recurring row covers.
-function repeatInstances(row, winStart, winEnd) {
-  const w0 = winStart.getTime();
-  const w1 = winEnd.getTime();
-  const out = [];
-  const rowDay = parseDay(row.date);
-  const rowT = rowDay.getTime();
-
-  if (row.repeat === "thisweek") {
-    const ws = mondayOf(rowDay);
-    for (let i = 0; i < 7; i++) {
-      const t = addDays(ws, i).getTime();
-      if (t >= w0 && t <= w1) out.push(dayKey(addDays(ws, i)));
-    }
-    return out;
-  }
-
-  if (row.repeat === "weekly") {
-    const days = Array.isArray(row.repeatDay)
-      ? row.repeatDay.map(Number)
-      : [Number(row.repeatDay) | 0]; // old single-day rows
-    for (let d = mondayOf(rowDay); d.getTime() <= w1; d = addDays(d, 7)) {
-      for (const wd of days) {
-        const t = addDays(d, ((wd % 7) + 7) % 7);
-        const tt = t.getTime();
-        if (tt >= w0 && tt <= w1) out.push(dayKey(t));
-      }
-    }
-    return out;
-  }
-
-  if (row.repeat === "daily") {
-    for (let d = new Date(rowDay); d.getTime() <= w1; d = addDays(d, 1)) {
-      const t = d.getTime();
-      if (t >= w0) out.push(dayKey(d));
-    }
-    return out;
-  }
-
-  if (row.repeat === "monthly") {
-    let y = rowDay.getFullYear();
-    let mo = rowDay.getMonth();
-    for (let it = 0; it < 1200; it++) {
-      const dom = Math.min(rowDay.getDate(), new Date(y, mo + 1, 0).getDate());
-      const d = new Date(y, mo, dom);
-      const t = d.getTime();
-      if (t > w1) break;
-      if (t >= w0) out.push(dayKey(d));
-      mo += 1;
-      if (mo > 11) {
-        mo = 0;
-        y += 1;
-      }
-    }
-    return out;
-  }
-
-  // today (default): only on the row's own date
-  if (rowT >= w0 && rowT <= w1) out.push(row.date);
-  return out;
-}
-
-function taskOptions(categories) {
-  const opts = [];
-  for (const cat of categories || []) {
-    for (let i = 0; i < (cat.actions || []).length; i++) {
-      const a = cat.actions[i];
-      if (a._deleted) continue;
-      opts.push({
-        key: `${cat.id}::action::${i}`,
-        catId: cat.id,
-        type: "action",
-        idx: i,
-        label: a.label,
-        catName: cat.name || cat.label || "Category",
-      });
-    }
-    for (let i = 0; i < (cat.results || []).length; i++) {
-      const r = cat.results[i];
-      if (r._deleted) continue;
-      opts.push({
-        key: `${cat.id}::result::${i}`,
-        catId: cat.id,
-        type: "result",
-        idx: i,
-        label: r.label,
-        catName: cat.name || cat.label || "Category",
-      });
-    }
-  }
-  return opts;
-}
+import {
+  HOUR_START,
+  HOUR_END,
+  HOUR_PX,
+  GRID_START_MIN,
+  GRID_END_MIN,
+  GRID_TOTAL_MIN,
+  SNAP_MIN,
+  WEEKDAYS,
+  MONTHS,
+  REPEATS,
+  TYPE_COLORS,
+  BLOCK_COLORS,
+  pad2,
+  hms,
+  dayKey,
+  addDays,
+  mondayOf,
+  toMin,
+  snap,
+  clamp,
+  topPct,
+  dispOfMin,
+  minOfDisp,
+  hourLabel,
+  ringHours,
+  repeatInstances,
+  taskOptions,
+} from "../lib/planUtils";
 
 export default function PlanPage({ categories, onBack }) {
   const schedule = usePlanStore((s) => s.schedule);
@@ -426,12 +256,12 @@ export default function PlanPage({ categories, onBack }) {
                   right: 0,
                   height: 3,
                   top: -1.5,
-                  borderTop: "1.5px solid rgba(219,96,136,0.9)",
-                  borderBottom: "1.5px solid rgba(219,96,136,0.9)",
-                  background: "rgba(219,96,136,0.14)",
+                  borderTop: "1.5px solid rgba(180,35,79,0.9)",
+                  borderBottom: "1.5px solid rgba(180,35,79,0.9)",
+                  background: "rgba(180,35,79,0.10)",
                   backdropFilter: "blur(2px)",
                   WebkitBackdropFilter: "blur(2px)",
-                  boxShadow: "0 0 12px rgba(219,96,136,0.4)",
+                  boxShadow: "0 2px 8px rgba(180,35,79,0.18)",
                 }}
               />
               <span
@@ -442,11 +272,11 @@ export default function PlanPage({ categories, onBack }) {
                   fontSize: 9,
                   fontWeight: 700,
                   fontFamily: "var(--font-mono)",
-                  color: "#DB6088",
-                  background: "rgba(14,24,23,0.65)",
-                  backdropFilter: "blur(3px)",
-                  WebkitBackdropFilter: "blur(3px)",
-                  border: "1px solid #DB6088",
+                  color: "#B4234F",
+                  background: "rgba(255,255,255,0.90)",
+                  backdropFilter: "blur(4px)",
+                  WebkitBackdropFilter: "blur(4px)",
+                  border: "1px solid rgba(180,35,79,0.42)",
                   borderRadius: 5,
                   padding: "1px 5px",
                   letterSpacing: "0.05em",
@@ -482,24 +312,24 @@ export default function PlanPage({ categories, onBack }) {
               onPointerDown={(e) => onBlockPointerDown(e, e.currentTarget.closest(".plan-grid"), row)}
             >
               <div className="flex items-center gap-1 min-w-0">
-                <span className="text-[10px] font-semibold text-white truncate">
+                <span className="text-[10px] font-semibold text-heading truncate">
                   {row.label}
                   {!bigBox && row.note && (
-                    <span className="font-normal italic text-white/65">&nbsp;·&nbsp;{row.note}</span>
+                    <span className="font-normal italic text-text-secondary">&nbsp;·&nbsp;{row.note}</span>
                   )}
                 </span>
-                <span className="shrink-0 text-[9px] mono text-white/70">{row.start}–{row.end}</span>
+                <span className="shrink-0 text-[9px] mono text-text-secondary">{row.start}–{row.end}</span>
                 <span className="ml-auto shrink-0 flex items-center gap-0.5">
                   <button
                     onClick={() => openEditFor(row)}
-                    className="text-white/50 hover:text-white/90 text-[10px] leading-none px-0.5 rounded hover:bg-white/10"
+                    className="text-text-secondary hover:text-heading text-[10px] leading-none px-0.5 rounded hover:bg-white/70"
                     aria-label={`Edit ${row.label}`}
                   >
                     <IconPencil size={11} />
                   </button>
                   <button
                     onClick={() => removeSlot(row.id)}
-                    className="text-white/50 hover:text-white/90 text-[10px] leading-none px-0.5 rounded hover:bg-white/10"
+                    className="text-text-secondary hover:text-heading text-[10px] leading-none px-0.5 rounded hover:bg-white/70"
                     aria-label={`Remove ${row.label}`}
                   >
                     ×
@@ -508,7 +338,7 @@ export default function PlanPage({ categories, onBack }) {
               </div>
               {bigBox && row.note && (
                 <div className="leading-tight min-w-0">
-                  <span className="text-[9px] italic text-white/60 block truncate" title={row.note}>{row.note}</span>
+                  <span className="text-[9px] italic text-text-secondary block truncate" title={row.note}>{row.note}</span>
                 </div>
               )}
               <div className="absolute bottom-0 left-1 right-1 h-[5px] cursor-ns-resize rounded-b-md opacity-60 hover:opacity-100" style={{ background: `${color}55` }} />
@@ -574,21 +404,14 @@ export default function PlanPage({ categories, onBack }) {
     </button>
   );
 
-  const controlBtn = { border: "1px solid var(--color-border-active)", color: "var(--color-text-secondary)" };
+  const controlBtn = { border: "1px solid var(--color-border-subtle)", color: "var(--color-text-secondary)" };
 
-  const selectCls = "bg-sunken border border-border-subtle rounded-md px-2 py-1.5 text-xs text-white";
+  const selectCls = "bg-white/70 border border-border-subtle rounded-lg px-2.5 py-1.5 text-xs text-heading outline-none";
 
   return (
     <div className="page-container py-4 flex flex-col gap-4">
       <div className="sticky top-[58px] z-30">
-        <div
-          className="flex flex-wrap items-center gap-2 rounded-2xl border border-border-active py-2 px-3 shadow-[0_16px_32px_rgba(0,0,0,0.5)]"
-          style={{
-            background: "linear-gradient(180deg, var(--color-sunken), var(--color-elevated))",
-            backdropFilter: "blur(10px)",
-            WebkitBackdropFilter: "blur(10px)",
-          }}
-        >
+        <div className="controls-card flex flex-wrap items-center gap-2 rounded-2xl py-2 px-3">
         <button onClick={onBack} className="nav-btn" style={controlBtn} title="Back to dashboard">
           ← Dashboard
         </button>
@@ -606,13 +429,13 @@ export default function PlanPage({ categories, onBack }) {
           <button
             onClick={() => undoPlan()}
             className="nav-btn"
-            style={{ ...controlBtn, borderColor: "rgba(255,255,255,0.25)" }}
+            style={controlBtn}
             title="Undo last change (moves, resizes, adds, deletes)"
           >
             ↩ Undo
           </button>
         )}
-        <h2 className="text-base font-bold text-white mx-1">{nav.title}</h2>
+        <h2 className="text-base font-bold text-heading mx-1">{nav.title}</h2>
         <button
           onClick={() => {
             if (formOpen) {
@@ -621,7 +444,7 @@ export default function PlanPage({ categories, onBack }) {
             } else openFormFor(dayKey(anchor));
           }}
           className="nav-btn nav-btn-primary ml-auto"
-          style={formOpen ? { background: "var(--color-sunken)", color: "var(--color-text-tertiary)", border: "1px solid var(--color-border-active)" } : { background: "var(--color-accent)", color: "#101010" }}
+          style={formOpen ? { background: "var(--color-sunken)", color: "var(--color-text-tertiary)", border: "1px solid var(--color-border-subtle)" } : { background: "var(--color-accent)", color: "#FFFFFF" }}
         >
           {formOpen ? "Cancel" : "+ Add task"}
         </button>
@@ -630,7 +453,7 @@ export default function PlanPage({ categories, onBack }) {
 
       {formOpen && (
         <div className="card p-4 flex flex-col gap-3">
-          <div className="text-sm font-semibold text-white">
+          <div className="text-sm font-semibold text-heading">
             {editingId ? "Edit scheduled task" : "Schedule a task"}
             {editingId && <span className="ml-2 text-[10px] font-normal text-text-tertiary">edits apply to all repetitions</span>}
           </div>
@@ -690,8 +513,8 @@ export default function PlanPage({ categories, onBack }) {
                         aria-pressed={on}
                         className="rounded-md px-2 py-1 text-[11px] font-semibold"
                         style={{
-                          background: on ? "var(--color-accent)" : "rgba(255,255,255,0.08)",
-                          color: on ? "#101010" : "var(--color-text)",
+                          background: on ? "var(--color-accent)" : "rgba(16,44,38,0.06)",
+                          color: on ? "#FFFFFF" : "var(--color-text-secondary)",
                         }}
                       >
                         {d}
@@ -721,8 +544,8 @@ export default function PlanPage({ categories, onBack }) {
                         height: 18,
                         background: c,
                         cursor: "pointer",
-                        border: active ? "2px solid #ffffff" : "2px solid rgba(255,255,255,0.25)",
-                        boxShadow: active ? `0 0 8px ${c}` : "none",
+                        border: active ? "2px solid #FFFFFF" : "2px solid rgba(16,44,38,0.18)",
+                        boxShadow: active ? "0 0 0 2px var(--color-accent)" : "none",
                       }}
                     />
                   );
@@ -743,7 +566,7 @@ export default function PlanPage({ categories, onBack }) {
           </label>
           {err && <div className="text-xs text-danger">{err}</div>}
           <div className="flex gap-2">
-            <button onClick={submit} className="nav-btn nav-btn-primary" style={{ background: "var(--color-accent)", color: "#101010" }}>
+            <button onClick={submit} className="nav-btn nav-btn-primary" style={{ background: "var(--color-accent)", color: "#FFFFFF" }}>
               {editingId ? "Save changes" : "Add to schedule"}
             </button>
             {editingId && (
@@ -777,10 +600,10 @@ export default function PlanPage({ categories, onBack }) {
                   onClick={() => { setAnchor(date); setMode("day"); }}
                   className="rounded-lg min-h-[52px] flex flex-col items-center justify-start pt-1.5 transition-colors overflow-hidden"
                   style={{
-                    background: inMonth ? "var(--color-sunken)" : "transparent",
-                    opacity: inMonth ? 1 : 0.25,
+                    background: inMonth ? "rgba(255,255,255,0.54)" : "transparent",
+                    opacity: inMonth ? 1 : 0.35,
                     border: isToday ? "1px solid var(--color-accent)" : "1px solid var(--color-border-subtle)",
-                    boxShadow: isToday ? "0 0 12px rgba(109,245,227,0.25)" : undefined,
+                    boxShadow: isToday ? "0 4px 12px -4px rgba(11,124,115,0.32)" : undefined,
                   }}
                 >
                   <span className="text-[11px] font-mono" style={{ color: inMonth ? "var(--color-text-primary)" : "var(--color-text-tertiary)" }}>
@@ -812,7 +635,7 @@ export default function PlanPage({ categories, onBack }) {
                     </span>
                     <button
                       onClick={() => openFormFor(key)}
-                      className="text-[11px] leading-none text-text-tertiary hover:text-accent px-1 rounded hover:bg-white/5"
+                      className="text-[11px] leading-none text-text-tertiary hover:text-accent px-1 rounded hover:bg-navy-400"
                       aria-label={`Add task on ${WEEKDAYS[i]}`}
                     >
                       +
@@ -834,7 +657,7 @@ export default function PlanPage({ categories, onBack }) {
       ) : (
         <div className="card p-4">
           <div className="mb-2 flex items-center justify-between">
-            <div className="text-xs font-semibold text-white">
+            <div className="text-xs font-semibold text-heading">
               {WEEKDAYS[anchor.getDay() === 0 ? 6 : anchor.getDay() - 1]}, {anchor.getDate()} {MONTHS[anchor.getMonth()]}
             </div>
             <div className="text-[10px] text-text-tertiary hidden sm:inline">{dayKey(anchor)}</div>
@@ -851,8 +674,8 @@ export default function PlanPage({ categories, onBack }) {
       )}
 
       <div className="flex flex-wrap items-center gap-3 text-[10px] text-text-tertiary">
-        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full" style={{ background: "#6DF5E3" }} /> Action</span>
-        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full" style={{ background: "#A4D2EC" }} /> Result</span>
+        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full" style={{ background: "#0B7C73" }} /> Action</span>
+        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full" style={{ background: "#2B6F96" }} /> Result</span>
         <span className="ml-auto">{schedule.length} scheduled task{schedule.length === 1 ? "" : "s"} stored on this device</span>
       </div>
     </div>

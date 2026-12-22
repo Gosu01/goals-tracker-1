@@ -24,20 +24,20 @@ const fmtDelta = (value) => {
 };
 
 const goldChip = {
-  background: "rgba(232,180,75,0.12)",
-  color: "var(--color-gold, #E8B44B)",
-  border: "1px solid rgba(232,180,75,0.35)",
+  background: "rgba(156,100,16,0.10)",
+  color: "#9C6410",
+  border: "1px solid rgba(156,100,16,0.26)",
 };
 
 const primaryBtn = {
   background: "var(--color-accent)",
-  color: "#101010",
+  color: "#FFFFFF",
 };
 
 const ghostBtn = {
-  border: "1px solid var(--color-border-active)",
+  border: "1px solid var(--color-border-subtle)",
   color: "var(--color-text-secondary)",
-  background: "linear-gradient(180deg, rgba(229,246,240,0.07), rgba(229,246,240,0.02))",
+  background: "rgba(255,255,255,0.48)",
 };
 
 function MiniBar({ percent, tone, expected = null }) {
@@ -72,7 +72,8 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
   const isGuest = useGoalsStore((s) => s.isGuest);
   const openAuth = useGoalsStore((s) => s.openAuth);
   const signedIn = !!user && !isGuest;
-  const [data, setData] = useState(null);
+  const [serverData, setServerData] = useState(null);
+  const data = signedIn ? serverData : null;
   const seenRef = useRef({ id: null, rev: null });
 
   // Same rev-triggered dashboard refresh as the challenge modal: when the
@@ -100,7 +101,7 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
   const load = useCallback(async () => {
     try {
       const d = await api.challenge();
-      setData(d);
+      setServerData(d);
       noteServerData(d);
     } catch {
       // Keep the last good state; the modal surfaces any error in detail.
@@ -108,10 +109,7 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
   }, [noteServerData]);
 
   useEffect(() => {
-    if (!signedIn) {
-      setData(null);
-      return undefined;
-    }
+    if (!signedIn) return undefined;
     let cancelled = false;
     let idleId = null;
     let idleTimer = null;
@@ -179,7 +177,7 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
         <div className="flex items-start gap-3 min-w-0">
           <span
             className="grid place-items-center w-10 h-10 rounded-xl shrink-0"
-            style={{ background: "var(--color-accent)", color: "#101010" }}
+            style={{ background: "var(--color-accent)", color: "#FFFFFF" }}
           >
             <TrophyIcon />
           </span>
@@ -272,7 +270,7 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
             </div>
             <MiniBar
               percent={partner.percent}
-              tone="var(--color-teal, #6DF5E3)"
+              tone="var(--color-teal, #2B6F96)"
               expected={active.status === "active" ? active.expected : null}
             />
           </div>
@@ -321,7 +319,7 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
         <div className="flex items-start gap-3 min-w-0">
           <span
             className="grid place-items-center w-10 h-10 rounded-xl shrink-0"
-            style={{ background: "var(--color-accent)", color: "#101010" }}
+            style={{ background: "var(--color-accent)", color: "#FFFFFF" }}
           >
             <TrophyIcon />
           </span>
@@ -380,7 +378,7 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
       <div className="flex items-start gap-3 min-w-0">
         <span
           className="grid place-items-center w-10 h-10 rounded-xl shrink-0"
-          style={{ background: "var(--color-accent)", color: "#101010" }}
+          style={{ background: "var(--color-accent)", color: "#FFFFFF" }}
         >
           <TrophyIcon />
         </span>

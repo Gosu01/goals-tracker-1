@@ -15,21 +15,21 @@ const MONTHS = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-// Paper palette for the printed sheet (separate from the dark app theme).
+// Paper palette for the printed sheet (matches the light glass palette).
 const PAPER = {
-  ink: "#101615",
-  sub: "#4A5A56",
+  ink: "#102622",
+  sub: "#405B55",
   line: "#D8E2DE",
   soft: "#F4F8F6",
-  accent: "#0E7A6B",
+  accent: "#0B7C73",
 };
 
-const RING_EXEC = "#DB6088";
-const RING_MONEY = "#C9A227";
-const RING_RESULTS = "#D97A26";
-const RING_DAYS = "#8FA8A3";
+const RING_EXEC = "#B8325C";
+const RING_MONEY = "#9C6410";
+const RING_RESULTS = "#B85616";
+const RING_DAYS = "#5B746E";
 const RING_TRACK = "#E2EBE7";
-const RING_MARK = "#8FA8A3";
+const RING_MARK = "#55706A";
 
 const monthDays = (key) => {
   const [y, m] = String(key || "").split("-").map(Number);
@@ -69,14 +69,14 @@ function ResultLine({ item }) {
     <div className="pl-row">
       <span
         className="pl-dot"
-        style={{ background: done ? "#C7792B" : PAPER.line }}
+        style={{ background: done ? "#B85616" : PAPER.line }}
         aria-hidden="true"
       />
       <span className="pl-label">{item.label}</span>
       <span className="pl-value">
         {fmt(item.current)}{item.unit} <span className="pl-sep">/</span> {fmt(item.target)}{item.unit}
       </span>
-      <span className="pl-pct" style={{ color: done ? "#C7792B" : PAPER.ink }}>
+      <span className="pl-pct" style={{ color: done ? "#B85616" : PAPER.ink }}>
         {done ? "✓ done" : `${pct}%`}
       </span>
     </div>
@@ -99,8 +99,8 @@ function RewardLine({ reward, categories, qualityPercent }) {
   const status = reward.claimed
     ? { text: "Claimed", color: PAPER.accent }
     : unlocked
-    ? { text: "Unlocked", color: "#1E7A33" }
-    : { text: "Locked", color: "#B04A31" };
+    ? { text: "Unlocked", color: "#18794E" }
+    : { text: "Locked", color: "#B4234F" };
   return (
     <div className="pl-row">
       <span className="pl-dot" style={{ background: status.color }} aria-hidden="true" />
@@ -261,7 +261,7 @@ function PaperChart({ logs, dashboard, selectedMonth }) {
               y={y(pct)}
               textAnchor="end"
               dominantBaseline="middle"
-              fill="#5A756E"
+              fill="#5B746E"
               fontSize="8"
               fontWeight="600"
             >
@@ -270,9 +270,9 @@ function PaperChart({ logs, dashboard, selectedMonth }) {
           </g>
         ))}
 
-        <path d={areaPath} fill="rgba(219,96,136,0.08)" />
+        <path d={areaPath} fill="rgba(184,50,92,0.08)" />
 
-        <circle cx={x(origin.day)} cy={y(origin.value)} r="2" fill="#9CA3AF" stroke="#fff" strokeWidth="1" />
+        <circle cx={x(origin.day)} cy={y(origin.value)} r="2" fill="#7E948F" stroke="#fff" strokeWidth="1" />
 
         <path
           d={expectedPath}
@@ -312,7 +312,7 @@ function PaperChart({ logs, dashboard, selectedMonth }) {
           ))}
 
         {ticks.map((d) => (
-          <text key={d} x={x(d)} y={xLabelY} textAnchor="middle" fill="#5A756E" fontSize="8" fontWeight="600">
+          <text key={d} x={x(d)} y={xLabelY} textAnchor="middle" fill="#5B746E" fontSize="8" fontWeight="600">
             {d}
           </text>
         ))}
@@ -366,10 +366,10 @@ export default function PrintReport({ cats, dashboard, logs, selectedMonth, user
   const diff = monthStats ? Math.round(monthStats.actual) - Math.round(monthStats.expected) : null;
   const status = !monthStats ? "empty" : diff >= 1 ? "AHEAD" : diff <= -1 ? "BEHIND" : "ON TRACK";
   const STATUS_WORDS = { AHEAD: "Ahead", "ON TRACK": "On Track", BEHIND: "Behind", empty: "No data" };
-  const STATUS_COLORS = { AHEAD: PAPER.accent, "ON TRACK": "#1E7A33", BEHIND: "#B04A31", empty: "#7A8B86" };
+  const STATUS_COLORS = { AHEAD: PAPER.accent, "ON TRACK": "#18794E", BEHIND: "#B4234F", empty: "#7E948F" };
   const statusWord = STATUS_WORDS[status];
   const delta = diff;
-  const deltaColor = !monthStats ? "#7A8B86" : delta >= 1 ? PAPER.accent : delta <= -1 ? "#B04A31" : "#5A756E";
+  const deltaColor = !monthStats ? "#7E948F" : delta >= 1 ? PAPER.accent : delta <= -1 ? "#B4234F" : "#5B746E";
 
   // Rings mirroring the dashboard StatsBar.
   const actives = (cats || []).filter((c) => !c.isRewards);
@@ -393,7 +393,7 @@ export default function PrintReport({ cats, dashboard, logs, selectedMonth, user
       center: `${score}%`,
       sub: `${hitCount} / ${totalActions} actions`,
       color: RING_EXEC,
-      textColor: "#C7507A",
+      textColor: "#B8325C",
     },
     {
       label: "Money",
@@ -401,7 +401,7 @@ export default function PrintReport({ cats, dashboard, logs, selectedMonth, user
       center: `${moneyPct}%`,
       sub: `$${moneyCurrent} of $${moneyTarget}`,
       color: RING_MONEY,
-      textColor: "#A8821A",
+      textColor: "#9C6410",
     },
     {
       label: "Results",
@@ -409,7 +409,7 @@ export default function PrintReport({ cats, dashboard, logs, selectedMonth, user
       center: `${resultsPct}%`,
       sub: "tracked · scored",
       color: RING_RESULTS,
-      textColor: "#B96A23",
+      textColor: "#B85616",
     },
     {
       label: "Days",
@@ -417,7 +417,7 @@ export default function PrintReport({ cats, dashboard, logs, selectedMonth, user
       center: monthStats ? `${monthStats.daysCompleted}/${daysShown}` : `0/${daysShown}`,
       sub: "of the month",
       color: RING_DAYS,
-      textColor: "#5A756E",
+      textColor: "#5B746E",
     },
   ];
   const title = monthName + " " + displayYear;
@@ -524,7 +524,7 @@ export default function PrintReport({ cats, dashboard, logs, selectedMonth, user
           return (
             <section key={cat.id} className="pl-section">
               <header className="pl-section-head">
-                <span className="pl-section-dot" style={{ background: color }} aria-hidden="true" />
+                <span className="pl-section-dot" style={{ background: color, boxShadow: "inset 0 0 0 1px rgba(16,44,38,0.18)" }} aria-hidden="true" />
                 <span className="pl-section-name">{cat.name}</span>
                 <span className="pl-section-pct">{Math.round(categoryPct(cat))}%</span>
               </header>
@@ -547,7 +547,7 @@ export default function PrintReport({ cats, dashboard, logs, selectedMonth, user
         {rewardsCat && (rewardsCat.rewards || []).length > 0 && (
           <section className="pl-section">
             <header className="pl-section-head">
-              <span className="pl-section-dot" style={{ background: "#C7792B" }} aria-hidden="true" />
+              <span className="pl-section-dot" style={{ background: "#B85616" }} aria-hidden="true" />
               <span className="pl-section-name">Rewards</span>
             </header>
             <div className="pl-block">

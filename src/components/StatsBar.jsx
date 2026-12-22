@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import { userData } from "../data/goals";
 import { aggregateResultsPct, computeOverallPct } from "../lib/score";
 
-const TRACK = "rgba(229, 246, 240, 0.22)"; // bright ring base so the arc reads against it
-const EXECUTION = "#DB6088"; // pink — execution (matches dashboard chart)
-const DAYS = "#8FA8A3"; // grey — days
-const MONEY = "var(--color-gold)"; // gold — money
-const RESULTS = "#FFA14D"; // orange — results
-const EXPECTED = "#B4C2BD"; // small grey expected marker
+const TRACK = "rgba(16, 44, 38, 0.10)"; // calm ring base on the frosted card
+const EXECUTION = "#B8325C"; // raspberry — execution series
+const DAYS = "#5B746E"; // slate teal — days
+const MONEY = "#9C6410"; // deep amber — money
+const RESULTS = "#B85616"; // burnt orange — results
+const EXPECTED = "#7E948F"; // small expected marker
 
 export default function StatsBar({ cats }) {
   const [moneyHidden, setMoneyHidden] = useState(true);
@@ -58,7 +58,7 @@ export default function StatsBar({ cats }) {
         center: `${score}%`,
         sub: `${hitCount} / ${totalActions} in progress`,
         color: EXECUTION,
-        textColor: "#F0829F",
+        textColor: EXECUTION,
       },
       {
         key: "money",
@@ -67,7 +67,7 @@ export default function StatsBar({ cats }) {
         center: `${moneyPct}%`,
         sub: moneyHidden ? "$*** of $***" : `$${moneyCurrent} of $${moneyTarget}`,
         color: MONEY,
-        textColor: "#F5D67A",
+        textColor: MONEY,
         maskable: true,
       },
       {
@@ -77,7 +77,7 @@ export default function StatsBar({ cats }) {
         center: `${resultsPct}%`,
         sub: "tracked · scored",
         color: RESULTS,
-        textColor: "#FFB870",
+        textColor: RESULTS,
       },
       {
         key: "days",
@@ -94,10 +94,6 @@ export default function StatsBar({ cats }) {
   return (
     <div
       className="card card-lift flex flex-wrap items-center justify-center gap-6 sm:gap-12 px-4 py-6"
-      style={{
-        background: "linear-gradient(90deg, var(--color-elevated), var(--color-surface))",
-        border: "1px solid var(--color-border-active)",
-      }}
     >
       {stats.map(({ key, ...ring }) => (
         <StatRing
@@ -154,7 +150,7 @@ function StatRing({ label, center, sub, pct, color, textColor, expectedPct, mask
               strokeDashoffset={C * (1 - clamped / 100)}
               style={{
                 transition: "stroke-dashoffset 0.8s cubic-bezier(0.22, 1, 0.36, 1)",
-                filter: `drop-shadow(0 0 3px ${color}) drop-shadow(0 0 9px ${color})`,
+                filter: "drop-shadow(0 1px 1.5px rgba(16,44,38,0.18))",
               }}
             />
           </g>

@@ -1,5 +1,3 @@
-import { userData } from "../data/goals";
-
 // Mirrors server/src/lib/calc.js so client & server compute identically.
 
 export function actionPct(a) {
@@ -71,8 +69,9 @@ export function computeOverallPct(cats) {
   return total / actives.length;
 }
 
-export function expectedPct() {
-  return (userData.daysPassed / userData.totalDays) * 100;
+export function expectedPct(date = new Date()) {
+  const daysInMonth = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+  return (date.getDate() / daysInMonth) * 100;
 }
 
 export function statusOf(actualPct, expPct, tolerance = 3) {
@@ -87,18 +86,18 @@ export function statusColor(statusOrActual, expected, tolerance = 3) {
     // called with a status string
     switch (statusOrActual) {
       case "AHEAD":
-        return "#6DF5E3";
+        return "#0B7C73";
       case "BEHIND":
-        return "#DB6088";
+        return "#B4234F";
       default:
-        return "#8FA8A3";
+        return "#55706A";
     }
   }
   // called with (actual, expected) numeric
   const status = statusOf(statusOrActual, expected, tolerance);
-  if (status === "AHEAD") return "#6DF5E3";
-  if (status === "BEHIND") return "#DB6088";
-  return "#8FA8A3";
+  if (status === "AHEAD") return "#0B7C73";
+  if (status === "BEHIND") return "#B4234F";
+  return "#55706A";
 }
 
 export function categoryWeightsSum(cat) {
@@ -184,7 +183,7 @@ export function calculateDashboardState(categories, date = new Date(), monthOffs
   const daysLeft = daysInMonth - dayOfMonth;
 
   const qualityPercent = Math.round(computeOverallPct(categories));
-  const expectedPercent = expectedPct();
+  const expectedPercent = expectedPct(targetDate);
   const status = statusOf(qualityPercent, expectedPercent);
   const statusCol = statusColor(status);
 
@@ -225,6 +224,7 @@ export function calculateDashboardState(categories, date = new Date(), monthOffs
       id: cat.id,
       name: cat.name,
       dotColor: cat.dotColor || "turquoise",
+      sortOrder: cat.sortOrder ?? 0,
       percent,
       statusColor: cat.isRewards ? "turquoise" : statusColor(percent, expectedPercent),
       expanded: cat.expanded !== false,
@@ -278,7 +278,7 @@ export function calculateDashboardState(categories, date = new Date(), monthOffs
       educationPercent: 0,
       qualityPercent,
       investAmount,
-      investTarget,
+      investTarget: investTarget || 1000,
       daysLeft,
       status,
       statusColor: statusCol,

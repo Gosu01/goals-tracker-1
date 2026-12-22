@@ -13,21 +13,10 @@ export default function Nav({ view = "dashboard", onSetView, onOpenLeaderboard, 
   const signedIn = !isGuest;
   const isServerBacked = useGoalsStore((s) => s.isServerBacked === true);
 
-  // Shared pill style — calm glass when off, mint glow when on.
-  const pill = (active) => ({
-    border: active ? "1px solid var(--color-accent)" : "1px solid var(--color-border-active)",
-    color: active ? "var(--color-accent)" : "var(--color-text-secondary)",
-    background: active
-      ? "var(--color-accent-muted)"
-      : "linear-gradient(180deg, rgba(229,246,240,0.07), rgba(229,246,240,0.02))",
-    boxShadow: active ? "0 0 16px rgba(109,245,227,0.30)" : "0 1px 2px rgba(0,0,0,0.3)",
-  });
-
   return (
     <>
       {/* Row 1 — brand + account. In normal flow, scrolls away. */}
-      <header className="mx-auto max-w-[1100px] px-3 sm:px-5 pt-2 pb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2"
-        style={{ borderBottom: "1px solid var(--color-border-subtle)" }}>
+      <header className="mx-auto max-w-[1100px] px-3 sm:px-5 pt-3 pb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <Brand withMark size="sm" />
           <span className="relative flex w-2.5 h-2.5 shrink-0" aria-hidden="true">
@@ -42,9 +31,9 @@ export default function Nav({ view = "dashboard", onSetView, onOpenLeaderboard, 
               {!isServerBacked && (
                 <span
                   className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-full"
-                  style={{ background: "rgba(245, 158, 11, 0.15)", color: "#FBBF24", border: "1px solid rgba(245, 158, 11, 0.35)" }}
+                  style={{ background: "rgba(156, 100, 16, 0.10)", color: "var(--color-warning)", border: "1px solid rgba(156, 100, 16, 0.24)" }}
                 >
-                  <span className="w-1.5 h-1.5 rounded-full" style={{ background: "#FBBF24" }} aria-hidden="true" />
+                  <span className="w-1.5 h-1.5 rounded-full" style={{ background: "var(--color-warning)" }} aria-hidden="true" />
                   Offline · saving on device
                 </span>
               )}
@@ -58,11 +47,7 @@ export default function Nav({ view = "dashboard", onSetView, onOpenLeaderboard, 
               >
                 Guest · this device
               </span>
-              <button
-                onClick={openAuth}
-                className="nav-btn nav-btn-primary"
-                style={{ background: "var(--color-accent)", color: "#101010" }}
-              >
+              <button onClick={openAuth} className="nav-btn nav-btn-primary">
                 Log in
               </button>
             </>
@@ -82,7 +67,6 @@ export default function Nav({ view = "dashboard", onSetView, onOpenLeaderboard, 
               className="nav-btn nav-btn-deck nav-btn-wide"
               title="Leaderboard — ranked by streak"
               aria-haspopup="dialog"
-              style={pill(false)}
             >
               <span className="nav-btn-icon">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -97,7 +81,6 @@ export default function Nav({ view = "dashboard", onSetView, onOpenLeaderboard, 
               className="nav-btn nav-btn-deck nav-btn-wide"
               title="Challenge - head-to-head with a partner"
               aria-haspopup="dialog"
-              style={pill(false)}
             >
               <span className="nav-btn-icon">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -113,7 +96,6 @@ export default function Nav({ view = "dashboard", onSetView, onOpenLeaderboard, 
               className="nav-btn nav-btn-deck"
               aria-pressed={view === "plan"}
               title={view === "plan" ? "Back to dashboard" : "Plan your day on a calendar"}
-              style={pill(view === "plan")}
             >
               <span className="nav-btn-icon">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -132,7 +114,6 @@ export default function Nav({ view = "dashboard", onSetView, onOpenLeaderboard, 
               aria-pressed={editMode}
               aria-label={editMode ? "Exit edit mode" : "Edit everything"}
               title={editMode ? "Exit edit mode" : "Edit everything"}
-              style={pill(editMode)}
             >
               <span className="nav-btn-icon">
                 {editMode ? <IconCheck size={13} /> : <IconPencil size={12} />}

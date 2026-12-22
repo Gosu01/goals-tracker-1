@@ -11,14 +11,14 @@ export const userData = {
   daysPassed: _now.getDate(),
 };
 
-const TURQUOISE = "#6DF5E3";
-const BLUE = "#4D8DFF";
-const PURPLE = "#B44CFF";
-const GREEN = "#63E94F";
-const PINK = "#FF4D8D";
-const ORANGE = "#FF6B35";
-const YELLOW = "#FFE14D";
-const RED = "#FF3B47";
+const TURQUOISE = "#0B7C73";
+const BLUE = "#2B6F96";
+const PURPLE = "#7A4C9E";
+const GREEN = "#2F7D4F";
+const PINK = "#C23B6B";
+const ORANGE = "#B85616";
+const YELLOW = "#C2951B";
+const RED = "#B4234F";
 
 // Mirrors server/src/seed/defaultCategories.js so guest mode shares the same
 // auto-generated themed reward tiers from the Finance $ target.

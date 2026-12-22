@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import Brand, { BrandMark, MARK_SRC } from "../components/Brand";
+import Brand, { BrandMark } from "../components/Brand";
 import CookieBanner from "../components/CookieBanner";
 import { Btn } from "../components/ui";
 import { BRAND } from "../lib/brand";
+import { STEPS, FEATURES, FAQS, TIMELINE } from "./landingContent";
 import { useGoalsStore } from "../store/useGoalsStore";
 
 /* ════════════════════════════════════════════════════════════
@@ -179,8 +180,8 @@ function LandingNav({ signedIn }) {
           style={{
             paddingTop: 22,
             paddingBottom: "calc(10px + env(safe-area-inset-bottom, 0px))",
-            background: "linear-gradient(180deg, rgba(11,21,20,0) 0%, rgba(11,21,20,0.92) 45%, rgba(11,21,20,0.98) 100%)",
-            backdropFilter: "blur(6px)",
+            background: "linear-gradient(180deg, rgba(234,244,241,0) 0%, rgba(234,244,241,0.88) 42%, rgba(234,244,241,0.98) 100%)",
+            backdropFilter: "blur(10px)",
           }}
         >
           <Btn size="lg" className="w-full press-btn" onClick={() => go(signedIn ? "#/app" : "#/signup")}>
@@ -202,18 +203,22 @@ function RealScreens() {
   return (
     <div className="relative mx-auto w-full max-w-[1060px]">
       <div
-        className="float-gentle soft-glow rounded-2xl p-2 sm:p-3"
-        style={{ background: "var(--color-elevated)", border: "1px solid var(--color-border-active)" }}
+        className="float-gentle soft-glow rounded-[26px] p-2 sm:p-3"
+        style={{
+          background: "linear-gradient(145deg, rgba(255,255,255,0.82), rgba(247,252,250,0.56))",
+          border: "1px solid rgba(255,255,255,0.88)",
+          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.96), 0 0 0 1px rgba(16,44,38,0.07), 0 26px 56px -24px rgba(16,44,38,0.32)",
+        }}
       >
-        <div className="flex items-center gap-1.5 px-2 pb-2 pt-0.5">
-          <span className="w-2 h-2 rounded-full" style={{ background: "var(--color-border-active)" }} />
-          <span className="w-2 h-2 rounded-full" style={{ background: "var(--color-border-active)" }} />
-          <span className="w-2 h-2 rounded-full" style={{ background: "var(--color-border-active)" }} />
-          <span className="ml-2 text-[10px] text-text-tertiary">Paceline — this month</span>
+        <div className="flex items-center gap-1.5 px-2.5 pb-2 pt-0.5">
+          <span className="w-2.5 h-2.5 rounded-full" style={{ background: "#E3A8A0" }} />
+          <span className="w-2.5 h-2.5 rounded-full" style={{ background: "#EBCB8B" }} />
+          <span className="w-2.5 h-2.5 rounded-full" style={{ background: "#8FC9B8" }} />
+          <span className="ml-2 text-[11px] text-text-tertiary">Paceline — this month</span>
         </div>
         <div
-          className="overflow-hidden rounded-xl"
-          style={{ background: "var(--color-base)", border: "1px solid var(--color-border-subtle)" }}
+          className="overflow-hidden rounded-[20px]"
+          style={{ background: "var(--color-base)", border: "1px solid var(--color-border-subtle)", boxShadow: "inset 0 1px 2px rgba(16,44,38,0.06)" }}
         >
           <img
             src={SHOT_DESKTOP}
@@ -238,9 +243,6 @@ function RealScreens() {
             className="mx-auto block w-[250px] sm:hidden"
           />
         </div>
-        <p className="mt-2 text-center text-[10px] text-text-tertiary">
-          A real month in Paceline — no mockups, no placeholder numbers.
-        </p>
       </div>
     </div>
   );
@@ -263,104 +265,6 @@ function SectionHeading({ eyebrow, title, sub, center = true }) {
   );
 }
 
-const STEPS = [
-  {
-    n: "01",
-    title: "Set this month's goals",
-    body: "Group them into categories, give each goal a target and a unit — sessions, hours, pages, no-spend days. Copy last month's list if it still fits.",
-  },
-  {
-    n: "02",
-    title: "Move something, most days",
-    body: "Tap a goal to add what you did, or open the check-in at the end of the day and tick what happened. Both write to the same numbers.",
-  },
-  {
-    n: "03",
-    title: "Read the month, not your mood",
-    body: "The rings, the pace line and the streak say whether the month is ahead or behind. Month-end, the analysis and the print report close it out.",
-  },
-];
-
-const FEATURES = [
-  {
-    title: "Four rings, one score",
-    body: "Execution is what you do, and it is the only ring that scores. Money adds up every $ result you track. Results are weighted, Days is just the calendar.",
-  },
-  {
-    title: "The pace line",
-    body: "A dashed line runs from zero to your target across the month. Your solid line is the real progress — ahead of it reads AHEAD, below it reads BEHIND.",
-  },
-  {
-    title: "A plan with real hours",
-    body: "The Plan tab is a month calendar of time blocks. Drag them to a new day or hour, resize the edges, and repeat them daily, weekly or monthly.",
-  },
-  {
-    title: "Notes and focus",
-    body: "Each day has a note checklist, saved with its date. The focus timer runs a work/break cycle while you do the thing you wrote down.",
-  },
-  {
-    title: "Rewards you actually claim",
-    body: "Give categories reward tiers — a daily treat, a weekly night off, a monthly splurge at 80%. Claim one when you hit the threshold.",
-  },
-  {
-    title: "Private, with an off switch",
-    body: "Only you see goals, numbers and notes. The leaderboard shows your first name, last initial and streak, and Settings can hide you from it.",
-  },
-];
-
-const FAQS = [
-  {
-    q: "How much does it cost?",
-    a: "Nothing. Paceline is free while it is in early access — no card, no trial clock, no downgrade at the end of the month. If that ever changes, you will hear it from me directly before anything is charged.",
-  },
-  {
-    q: "Is Paceline an app or a website?",
-    a: "A website that works just as well on your phone as on your laptop. Open the link, add it to your home screen if you want, and there is nothing to download.",
-  },
-  {
-    q: "What are Execution, Money and Results?",
-    a: "Execution is what you do — sessions, hours, no-spend days. That is your score. Money is what you earn or save, tracked in your own currency. Results are what you get out of it, like weight or revenue: tracked, but never scored.",
-  },
-  {
-    q: "What does “on pace” mean?",
-    a: "It means your progress so far this month is at least where a straight line from zero to your target would put you on today's date. Ahead of that line means ahead of schedule.",
-  },
-  {
-    q: "How does the streak work?",
-    a: "Move any goal on a day and the flame grows. Miss three days in a row and the streak ends, so it only stays alive while you actually keep moving.",
-  },
-  {
-    q: "Who can see my goals?",
-    a: "Nobody. Your goal names, your numbers and your notes are private to you. On the leaderboard other members see your first name, your last initial and your streak — that is all.",
-  },
-  {
-    q: "How do you spell Paceline?",
-    a: "P-A-C-E-L-I-N-E. Like the cyclist sitting at the front of the line, setting the pace for everyone else.",
-  },
-  {
-    q: "How do I get help?",
-    a: `Email ${BRAND.supportEmail}. A real person reads it. If something in the tracker looks broken, that is the fastest way to get it fixed.`,
-  },
-  {
-    q: "Do I need a card to sign up?",
-    a: "No. There is nothing to buy, so there is no card field anywhere in the app. Sign up with an email and start setting goals.",
-  },
-];
-
-const TIMELINE = [
-  {
-    when: "The problem",
-    what: "Every month started the same way: a fresh page, twelve goals, and no idea by the 20th whether the month was going well or just felt busy.",
-  },
-  {
-    when: "The spreadsheet",
-    what: "I built a weighted monthly sheet for myself — what I do counts, what I earn is tracked, what I get is remembered. It worked, and it was ugly.",
-  },
-  {
-    when: "Today",
-    what: `${BRAND.name} is that sheet with a proper interface: same rules, one month at a time, open to anyone who wants a month that adds up.`,
-  },
-];
 
 /* ── Pace chart card ───────────────────────────────────────── */
 function PaceCard() {
@@ -448,7 +352,7 @@ export default function Landing() {
   useReveal();
 
   return (
-    <div id="top" className="relative isolate min-h-screen" style={{ background: "var(--color-base)" }}>
+    <div id="top" className="relative isolate min-h-screen">
       <div aria-hidden className="bg-anim">
         <div className="bg-orb orb-mint" />
         <div className="bg-orb orb-periwinkle" />
@@ -463,15 +367,12 @@ export default function Landing() {
       <section className="relative px-4 sm:px-6 pt-10 sm:pt-16 pb-16 sm:pb-24">
         <div className="mx-auto max-w-[1140px]">
           <div className="mx-auto max-w-[760px] text-center">
-            <img
-              src={MARK_SRC}
-              alt={`${BRAND.name} logo`}
-              className="mx-auto mb-5 block h-10 w-auto sm:h-11"
-              style={{ filter: "drop-shadow(0 0 26px rgba(109,245,227,0.35))" }}
-            />
+            <div className="mb-5 flex justify-center">
+              <BrandMark size={38} />
+            </div>
             <span
               className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold tracking-wide"
-              style={{ background: "var(--color-accent-muted)", color: "var(--color-accent)", border: "1px solid rgba(109,245,227,0.25)" }}
+              style={{ background: "var(--color-accent-muted)", color: "var(--color-accent)", border: "1px solid rgba(11,124,115,0.20)", boxShadow: "inset 0 1px 0 rgba(255,255,255,0.6)" }}
             >
               <span className="w-1.5 h-1.5 rounded-full" style={{ background: "var(--color-accent)" }} />
               {BRAND.label}
@@ -686,7 +587,7 @@ export default function Landing() {
                   <div className="flex flex-col items-center shrink-0">
                     <span
                       className="w-3 h-3 rounded-full mt-1.5"
-                      style={{ background: "var(--color-accent)", boxShadow: "0 0 12px rgba(109,245,227,0.5)" }}
+                      style={{ background: "var(--color-accent)", boxShadow: "0 0 0 4px rgba(11,124,115,0.10)" }}
                     />
                     {i < TIMELINE.length - 1 ? (
                       <span className="grow w-px mt-1" style={{ background: "var(--color-border-active)" }} />

@@ -33,8 +33,7 @@ export default function Footer({ onReset, onCopyLastMonth, onEmptyMonth }) {
       <div className="grid gap-3 sm:grid-cols-2 max-w-lg mx-auto w-full">
         <button
           onClick={onReset}
-          className="card card-lift btn-lift rounded-xl px-4 py-4 flex items-center gap-3 text-left"
-          style={{ background: "var(--color-sunken)" }}
+          className="card card-lift btn-lift rounded-2xl px-4 py-4 flex items-center gap-3 text-left"
         >
           <span className="text-2xl" aria-hidden="true">↺</span>
           <span className="flex flex-col">
@@ -45,8 +44,7 @@ export default function Footer({ onReset, onCopyLastMonth, onEmptyMonth }) {
 
         <button
           onClick={handleCopy}
-          className="card card-lift btn-lift rounded-xl px-4 py-4 flex items-center gap-3 text-left"
-          style={{ background: "var(--color-sunken)" }}
+          className="card card-lift btn-lift rounded-2xl px-4 py-4 flex items-center gap-3 text-left"
         >
           <span className="text-2xl" aria-hidden="true">↗</span>
           <span className="flex flex-col">

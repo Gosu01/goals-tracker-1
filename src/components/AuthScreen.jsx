@@ -62,7 +62,7 @@ export default function AuthScreen({ mode = "login", onModeChange, onForgot }) {
   };
 
   return (
-    <main className="min-h-screen flex items-center justify-center px-4 py-10" style={{ background: "var(--color-base)" }}>
+    <main className="min-h-screen flex items-center justify-center px-4 py-10 relative isolate">
       <div aria-hidden className="bg-anim">
         <div className="bg-orb orb-mint" />
         <div className="bg-orb orb-periwinkle" />

@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import useBackdropClose from "../lib/useBackdropClose";
 import { useGoalsStore } from "../store/useGoalsStore";
 import { Btn, Divider, SectionLabel, Select, Toggle } from "./ui";
-import { initialOf } from "./Avatar";
+import { initialOf } from "../lib/userInitial";
 import ChangePassword from "./ChangePassword";
 import { BRAND } from "../lib/brand";
 import { CURRENCIES, COUNTRIES } from "../lib/geo";
@@ -27,18 +27,19 @@ function ActionButton({ onClick, label, hint, icon, danger = false }) {
       onClick={onClick}
       className="group w-full flex items-center gap-3 rounded-xl px-4 py-3.5 text-left cursor-pointer transition-all btn-lift"
       style={{
-        background: danger ? "rgba(219,96,136,0.08)" : "var(--color-sunken)",
-        border: `1px solid ${danger ? "rgba(219,96,136,0.35)" : "var(--color-border-active)"}`,
+        background: danger ? "rgba(180,35,79,0.08)" : "rgba(255,255,255,0.52)",
+        border: `1px solid ${danger ? "rgba(180,35,79,0.32)" : "var(--color-border-subtle)"}`,
+        boxShadow: "inset 0 1px 0 rgba(255,255,255,0.8)",
       }}
       onMouseEnter={(e) => {
-        e.currentTarget.style.borderColor = danger ? "rgba(219,96,136,0.7)" : "var(--color-accent)";
+        e.currentTarget.style.borderColor = danger ? "rgba(180,35,79,0.55)" : "var(--color-accent)";
         e.currentTarget.style.boxShadow = danger
-          ? "0 0 22px rgba(219,96,136,0.18)"
-          : "0 0 22px rgba(109,245,227,0.18)";
+          ? "0 8px 20px -10px rgba(180,35,79,0.38)"
+          : "0 8px 20px -10px rgba(11,124,115,0.38)";
       }}
       onMouseLeave={(e) => {
-        e.currentTarget.style.borderColor = danger ? "rgba(219,96,136,0.35)" : "var(--color-border-active)";
-        e.currentTarget.style.boxShadow = "none";
+        e.currentTarget.style.borderColor = danger ? "rgba(180,35,79,0.32)" : "var(--color-border-subtle)";
+        e.currentTarget.style.boxShadow = "inset 0 1px 0 rgba(255,255,255,0.8)";
       }}
     >
       <span
@@ -46,7 +47,7 @@ function ActionButton({ onClick, label, hint, icon, danger = false }) {
         style={{
           width: 38,
           height: 38,
-          background: danger ? "rgba(219,96,136,0.16)" : "var(--color-accent-muted)",
+          background: danger ? "rgba(180,35,79,0.12)" : "var(--color-accent-muted)",
           color: tone,
         }}
         aria-hidden="true"
@@ -84,24 +85,13 @@ export default function SettingsPanel({ open, onClose, onOpenTour, onOpenAnalysi
   const openDialog = useGoalsStore((s) => s.openDialog);
   const openAuth = useGoalsStore((s) => s.openAuth);
   const activityDays = useGoalsStore((s) => s.activityDays);
-  const [rendered, setRendered] = useState(open);
   const [showPassword, setShowPassword] = useState(false);
   const panelRef = useRef(null);
   const backdrop = useBackdropClose(() => onClose?.());
   const { streak } = computeStreak(activityDays);
 
   useEffect(() => {
-    if (open) {
-      setRendered(true);
-      return undefined;
-    }
-    if (!rendered) return undefined;
-    const t = setTimeout(() => setRendered(false), 220);
-    return () => clearTimeout(t);
-  }, [open, rendered]);
-
-  useEffect(() => {
-    if (!rendered) return undefined;
+    if (!open) return undefined;
     const body = document.body;
     const prev = body.style.overflow;
     body.style.overflow = "hidden";
@@ -113,9 +103,9 @@ export default function SettingsPanel({ open, onClose, onOpenTour, onOpenAnalysi
       document.removeEventListener("keydown", onKey);
       body.style.overflow = prev;
     };
-  }, [rendered, onClose]);
+  }, [open, onClose]);
 
-  if (!rendered) return null;
+  if (!open) return null;
 
   const signedIn = !!user && !isGuest;
 
@@ -127,7 +117,7 @@ export default function SettingsPanel({ open, onClose, onOpenTour, onOpenAnalysi
   return createPortal(
     <div
       className="settings-backdrop fixed inset-0 z-[85] flex items-end sm:items-stretch sm:justify-end"
-      style={{ background: "rgba(8,20,19,0.62)", backdropFilter: "blur(10px)" }}
+      style={{ background: "rgba(16,44,38,0.28)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }}
       {...backdrop}
     >
       <aside
@@ -137,12 +127,12 @@ export default function SettingsPanel({ open, onClose, onOpenTour, onOpenAnalysi
         aria-labelledby="settings-title"
         className="settings-drawer w-full sm:max-w-[420px] h-[92%] sm:h-full flex flex-col overflow-hidden"
         style={{
-          background: "var(--color-elevated)",
-          borderLeft: "1px solid var(--color-border-active)",
-          borderTop: "1px solid var(--color-border-active)",
+          background: "linear-gradient(150deg, rgba(255,255,255,0.97), rgba(247,252,250,0.94))",
+          borderLeft: "1px solid rgba(255,255,255,0.9)",
+          borderTop: "1px solid rgba(255,255,255,0.9)",
           borderTopLeftRadius: "var(--radius-lg)",
           borderTopRightRadius: "var(--radius-lg)",
-          boxShadow: "-24px 0 60px rgba(0,0,0,0.5)",
+          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.98), 0 0 0 1px rgba(16,44,38,0.06), -28px 0 64px -24px rgba(16,44,38,0.40)",
         }}
         onMouseDown={(e) => e.stopPropagation()}
       >

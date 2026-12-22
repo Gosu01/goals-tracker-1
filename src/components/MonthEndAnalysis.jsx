@@ -19,10 +19,10 @@ function Section({ title, status, color, items }) {
       </div>
       <ul className="space-y-1">
         {items.map((it, i) => (
-          <li key={i} className="flex items-center gap-2 text-xs px-2 py-1 rounded-lg" style={{ background: "rgba(255,255,255,0.05)" }}>
-            <span className="font-medium text-white truncate">{it.name}</span>
-            <span className="text-[10px] opacity-50">· {it.cat}</span>
-            <span className="ml-auto text-[10px] font-mono" style={{ color }}>{Math.round(it.pct)}%</span>
+          <li key={i} className="flex items-center gap-2 text-xs px-2.5 py-1.5 rounded-lg" style={{ background: "rgba(16,44,38,0.04)" }}>
+            <span className="font-medium text-heading truncate">{it.name}</span>
+            <span className="text-[10px] text-text-tertiary">· {it.cat}</span>
+            <span className="ml-auto text-[10px] font-mono font-semibold" style={{ color }}>{Math.round(it.pct)}%</span>
           </li>
         ))}
       </ul>
@@ -67,33 +67,37 @@ export default function MonthEndAnalysis({ cats, onClose }) {
   const { good, bad, doingWell, needsWork } = getAnalysis(cats);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "rgba(0,0,0,0.85)" }} onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "rgba(16,44,38,0.28)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }} onClick={onClose}>
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="month-analysis-title"
         tabIndex={-1}
-        className="w-full max-w-sm rounded-2xl p-5 border border-white/10"
-        style={{ background: "#0E1817" }}
+        className="modal-panel w-full max-w-sm rounded-[26px] p-5"
+        style={{
+          background: "linear-gradient(145deg, rgba(255,255,255,0.98), rgba(247,252,250,0.94))",
+          border: "1px solid rgba(255,255,255,0.9)",
+          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.98), 0 0 0 1px rgba(16,44,38,0.06), 0 32px 72px -28px rgba(16,44,38,0.42)",
+        }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-4">
-          <h3 id="month-analysis-title" className="text-base font-bold text-white">Month Analysis</h3>
-          <button onClick={onClose} className="p-1 rounded-full hover:bg-white/10 text-white/50 text-sm w-6 h-6 flex items-center justify-center">
+          <h3 id="month-analysis-title" className="text-base font-bold text-heading">Month Analysis</h3>
+          <button onClick={onClose} aria-label="Close month analysis" className="p-1 rounded-full hover:bg-navy-400 text-text-tertiary hover:text-heading text-sm w-7 h-7 flex items-center justify-center transition-colors">
             ×
           </button>
         </div>
 
         {!good.length && !bad.length && (
-          <div className="text-center text-sm text-white/40 py-8">No data yet for this month.</div>
+          <div className="text-center text-sm text-text-tertiary py-8">No data yet for this month.</div>
         )}
 
         <div className="max-h-72 overflow-y-auto scrollbar-thin">
-          <Section title="Killing it" status="good" color="#6DF5E3" items={good} />
-          <Section title="Doing well" status="doingWell" color="#77B5E8" items={doingWell} />
-          <Section title="Needs work" status="needsWork" color="#FFA14D" items={needsWork} />
-          <Section title="Slipping" status="bad" color="#DB6088" items={bad} />
+          <Section title="Killing it" status="good" color="#0B7C73" items={good} />
+          <Section title="Doing well" status="doingWell" color="#2B6F96" items={doingWell} />
+          <Section title="Needs work" status="needsWork" color="#A34B12" items={needsWork} />
+          <Section title="Slipping" status="bad" color="#B4234F" items={bad} />
         </div>
       </div>
     </div>
