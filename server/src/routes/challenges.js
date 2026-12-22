@@ -180,7 +180,14 @@ async function startReset(me, act, today) {
   await prisma.$transaction(ops);
 }
 
-async function computeHeadToHead(me, partner, act, today) {
+/**
+ * Calendar facts about a challenge window, pure: status, day counters, the
+ * expected percent and the elapsed days that count toward "missed". Elapsed
+ * days are every challenge day strictly before today, capped at the last day
+ * of the window. A day counts as missed when no ProgressLog row exists for it
+ * (ProgressLog is only written when the member actually changes something).
+ */
+function challengeWindow(act, today) {
   const startDate = act.startDate;
   const days = cleanDays(act.days);
   const endDate = addDays(startDate, days - 1);
@@ -203,26 +210,29 @@ async function computeHeadToHead(me, partner, act, today) {
   const expected =
     status === "upcoming" ? 0 : status === "finished" ? 100 : Math.min(100, Math.round((day / days) * 100));
 
-  // Elapsed days that count toward "missed": every challenge day strictly
-  // before today, capped at the last day of the window. A day counts as missed
-  // when no ProgressLog row exists for it (ProgressLog is only written when the
-  // member actually changes something).
   const yesterday = addDays(today, -1);
   const lastElapsed = yesterday < endDate ? yesterday : endDate;
   const hasElapsed = lastElapsed >= startDate;
   const elapsedCount = hasElapsed ? diffDays(startDate, lastElapsed) + 1 : 0;
-  const [youLogs, partnerLogs] = hasElapsed
-    ? await Promise.all([
-        prisma.progressLog.findMany({
-          where: { userId: me.id, date: { gte: parseKey(startDate), lte: parseKey(lastElapsed) } },
-          select: { date: true },
-        }),
-        prisma.progressLog.findMany({
-          where: { userId: partner.id, date: { gte: parseKey(startDate), lte: parseKey(lastElapsed) } },
-          select: { date: true },
-        }),
-      ])
-    : [[], []];
+
+  return { startDate, days, endDate, status, day, daysLeft, expected, lastElapsed, hasElapsed, elapsedCount };
+}
+
+function logWindowWhere(userId, win) {
+  return { userId, date: { gte: parseKey(win.startDate), lte: parseKey(win.lastElapsed) } };
+}
+
+async function computeHeadToHead(me, partner, act, today, preloadedLogs = null) {
+  const win = challengeWindow(act, today);
+  const { startDate, endDate, days, status, day, daysLeft, expected, elapsedCount } = win;
+  const [youLogs, partnerLogs] =
+    preloadedLogs ||
+    (win.hasElapsed
+      ? await Promise.all([
+          prisma.progressLog.findMany({ where: logWindowWhere(me.id, win), select: { date: true } }),
+          prisma.progressLog.findMany({ where: logWindowWhere(partner.id, win), select: { date: true } }),
+        ])
+      : [[], []]);
 
   const you = metricsOf(me, youLogs, elapsedCount, expected);
   const them = metricsOf(partner, partnerLogs, elapsedCount, expected);
@@ -339,7 +349,7 @@ async function finishChallenge(me, partner, act, h, { endedEarly = false, today 
   return meEntry;
 }
 
-async function buildStatus(me, allowReset = true) {
+async function buildStatus(me, { allowReset = true, preloaded = null } = {}) {
   const today = todayUtcKey();
   const ch = normalizeChallenge(me.settings);
   const penaltyList = penaltiesOf(ch);
@@ -365,13 +375,17 @@ async function buildStatus(me, allowReset = true) {
   if (allowReset && !act.startResetDone && today >= startDate && today <= endDate) {
     await startReset(me, act, today);
     const fresh = await prisma.user.findUnique({ where: { id: me.id }, select: userSelect });
-    if (fresh) return buildStatus(fresh, false);
+    if (fresh) return buildStatus(fresh, { allowReset: false });
   }
 
-  const partner = await prisma.user.findUnique({ where: { id: act.partnerId }, select: userSelect });
+  // `preloaded` carries the partner row and both progress-log lists when the
+  // caller already fetched them in parallel with `me` (loadStatus does).
+  const partner = preloaded
+    ? preloaded.partner
+    : await prisma.user.findUnique({ where: { id: act.partnerId }, select: userSelect });
   if (!partner) return base;
 
-  const h = await computeHeadToHead(me, partner, act, today);
+  const h = await computeHeadToHead(me, partner, act, today, preloaded ? preloaded.logs : null);
 
   // Natural finish: archive both sides and stop showing the challenge.
   if (h.status === "finished") {
@@ -382,10 +396,49 @@ async function buildStatus(me, allowReset = true) {
   return { ...base, active: h };
 }
 
+/**
+ * Every DB round-trip is slow (~0.6s), so read the tiny settings row first
+ * only to learn whether there is an active challenge and whether it still
+ * needs its Day-1 reset. No challenge: that row is all we need. Active: fetch
+ * me, the partner and both progress-log lists in ONE parallel batch, then
+ * build the status without touching the database again. The Day-1 reset path
+ * stays sequential because it writes before re-reading.
+ */
 async function loadStatus(userId) {
-  const me = await prisma.user.findUnique({ where: { id: userId }, select: userSelect });
+  const light = await prisma.user.findUnique({ where: { id: userId }, select: { settings: true } });
+  if (!light) throw createHttpError(404, "User not found");
+
+  const ch = normalizeChallenge(light.settings);
+  const act = ch.active;
+  if (!act) return buildStatus({ id: userId, settings: light.settings }, { allowReset: false });
+
+  const today = todayUtcKey();
+  const win = challengeWindow(act, today);
+  const needsReset = !act.startResetDone && today >= win.startDate && today <= win.endDate;
+  if (needsReset) {
+    const me = await prisma.user.findUnique({ where: { id: userId }, select: userSelect });
+    if (!me) throw createHttpError(404, "User not found");
+    return buildStatus(me);
+  }
+
+  const partnerId = act.partnerId;
+  const [me, partner, youLogs, partnerLogs] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: userSelect }),
+    partnerId
+      ? prisma.user.findUnique({ where: { id: partnerId }, select: userSelect })
+      : Promise.resolve(null),
+    win.hasElapsed
+      ? prisma.progressLog.findMany({ where: logWindowWhere(userId, win), select: { date: true } })
+      : Promise.resolve([]),
+    win.hasElapsed && partnerId
+      ? prisma.progressLog.findMany({ where: logWindowWhere(partnerId, win), select: { date: true } })
+      : Promise.resolve([]),
+  ]);
   if (!me) throw createHttpError(404, "User not found");
-  return buildStatus(me);
+  return buildStatus(me, {
+    allowReset: false,
+    preloaded: { partner, logs: [youLogs, partnerLogs] },
+  });
 }
 
 /**

@@ -4,6 +4,7 @@ import { api, getAccessToken } from "../lib/api";
 import { useGoalsStore } from "../store/useGoalsStore";
 import { IconFlame } from "./Icons";
 import ChallengeCategories from "./ChallengeCategories";
+import { readChallengeCache, writeChallengeCache } from "../lib/challengeCache";
 
 // Head-to-head between two members. The server compares percentages, streaks
 // and penalty points only — neither side ever receives the other's full task
@@ -475,8 +476,14 @@ export default function Challenge({ onClose, onChanged }) {
   const isGuest = useGoalsStore((s) => s.isGuest);
   const openAuth = useGoalsStore((s) => s.openAuth);
   const signedIn = !!user && !isGuest;
+  const identity = signedIn ? user?.email || null : null;
 
-  const [state, setState] = useState({ loading: true, error: null, data: null });
+  // Open on the shared cached snapshot (already painted on the dashboard card)
+  // and revalidate in the background; only show the spinner on a cold cache.
+  const [state, setState] = useState(() => {
+    const cached = readChallengeCache(identity);
+    return { loading: !cached, error: null, data: cached };
+  });
   const [actionError, setActionError] = useState(null);
   const [notice, setNotice] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -527,13 +534,14 @@ export default function Challenge({ onClose, onChanged }) {
     try {
       const data = await api.challenge();
       setState({ loading: false, error: null, data });
+      writeChallengeCache(identity, data);
       noteServerData(data);
       return data;
     } catch (err) {
       setState((s) => ({ loading: false, error: err?.message || "Could not load the challenge.", data: s.data }));
       return null;
     }
-  }, [noteServerData]);
+  }, [noteServerData, identity]);
 
   useEffect(() => {
     if (!signedIn) {
@@ -587,6 +595,7 @@ export default function Challenge({ onClose, onChanged }) {
       const data = await fn();
       if (data && typeof data === "object" && Array.isArray(data.tiers)) {
         setState({ loading: false, error: null, data });
+        writeChallengeCache(identity, data);
         noteServerData(data);
         // Tell the dashboard card right away instead of waiting for its poll.
         onChanged?.();

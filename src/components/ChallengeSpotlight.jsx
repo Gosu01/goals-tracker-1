@@ -3,6 +3,7 @@ import { api } from "../lib/api";
 import { useGoalsStore } from "../store/useGoalsStore";
 import { IconFlame } from "./Icons";
 import ChallengeCategories from "./ChallengeCategories";
+import { readChallengeCache, writeChallengeCache } from "../lib/challengeCache";
 
 // Dashboard card for the challenge. When there is no challenge yet it is the
 // visible "Start a challenge with a friend" call to action; when a challenge is
@@ -72,9 +73,10 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0, paused = fa
   const isGuest = useGoalsStore((s) => s.isGuest);
   const openAuth = useGoalsStore((s) => s.openAuth);
   const signedIn = !!user && !isGuest;
-  const [data, setData] = useState(null);
+  const identity = signedIn ? user?.email || null : null;
+  const [data, setData] = useState(() => readChallengeCache(identity));
   const seenRef = useRef({ id: null, rev: null, initialized: false });
-  const dataRef = useRef(null);
+  const dataRef = useRef(data);
   const pausedRef = useRef(paused);
   const inFlightRef = useRef(false);
   const queuedRef = useRef(false);
@@ -121,6 +123,7 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0, paused = fa
       const d = await api.challenge();
       dataRef.current = d;
       setData(d);
+      writeChallengeCache(identity, d);
       noteServerData(d);
     } catch {
       // Keep the last good state; the modal surfaces any error in detail.
@@ -132,21 +135,19 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0, paused = fa
         setTimeout(() => loadRef.current?.(), 0);
       }
     }
-  }, [noteServerData]);
+  }, [noteServerData, identity]);
   loadRef.current = load;
 
   useEffect(() => {
-    if (signedIn) return;
     seenRef.current = { id: null, rev: null, initialized: false };
-    dataRef.current = null;
-    setData(null);
-  }, [signedIn]);
+    const cached = readChallengeCache(identity);
+    dataRef.current = cached;
+    setData(cached);
+  }, [identity]);
 
   useEffect(() => {
     if (!signedIn) return undefined;
     let cancelled = false;
-    let idleId = null;
-    let idleTimer = null;
     let pollTimer = null;
 
     // Pending invites refresh often so an accept shows up quickly; an active
@@ -171,13 +172,9 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0, paused = fa
       load();
     };
 
-    // Defer the first fetch until the browser is idle so the login paint and
-    // first clicks are not competing with a background request.
-    if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
-      idleId = window.requestIdleCallback(run, { timeout: 1500 });
-    } else {
-      idleTimer = setTimeout(run, 500);
-    }
+    // Fetch right away (the cached snapshot, if any, is already painted) so
+    // the card is never blank for seconds after a refresh.
+    run();
     schedule();
 
     const onVisibility = () => {
@@ -188,8 +185,6 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0, paused = fa
     return () => {
       cancelled = true;
       rescheduleRef.current = null;
-      if (idleId != null && typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idleId);
-      if (idleTimer) clearTimeout(idleTimer);
       if (pollTimer) clearTimeout(pollTimer);
       document.removeEventListener("visibilitychange", onVisibility);
     };

@@ -240,6 +240,20 @@ function Dashboard() {
     if (showTour) setTourOpened(true);
   }, [showTour]);
 
+  // Warm the challenge modal chunk once the dashboard is idle so the first
+  // open never waits on a chunk download.
+  useEffect(() => {
+    const warm = () => {
+      import("./components/Challenge").catch(() => {});
+    };
+    if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(warm, { timeout: 3000 });
+      return () => window.cancelIdleCallback?.(id);
+    }
+    const timer = setTimeout(warm, 1500);
+    return () => clearTimeout(timer);
+  }, []);
+
   const undo = useGoalsStore((s) => s.undo);
   const undoStack = useGoalsStore((s) => s.undoStack);
   const toggleExpanded = useGoalsStore((s) => s.toggleExpanded);
