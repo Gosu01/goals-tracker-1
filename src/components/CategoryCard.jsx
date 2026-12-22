@@ -93,7 +93,22 @@ function DragBar({ value, color, label, onChangeFraction }) {
  * propagation. Without that the card's own dragstart runs second and overwrites
  * the row's payload with a bare category index, which then fails to parse and
  * the drop silently does nothing.
+ *
+ * The card drag carries the bare index ("2") while a row drag carries a JSON
+ * object ({listId, index}). Only row payloads may be swallowed here: a category
+ * drag dropped over a card's rows/body must bubble up to the card's own
+ * onDragOver/onDrop, or the drop is silently ignored.
  */
+function parseRowPayload(raw) {
+  if (!raw) return null;
+  try {
+    const data = JSON.parse(raw);
+    return data && typeof data === "object" && typeof data.listId === "string" ? data : null;
+  } catch {
+    return null;
+  }
+}
+
 function useRowDrag({ editable, index, onMove, listId }) {
   const onDragStart = (e) => {
     e.stopPropagation();
@@ -104,30 +119,35 @@ function useRowDrag({ editable, index, onMove, listId }) {
   };
 
   const onDragOver = (e) => {
-    e.stopPropagation();
-    if (!editable || !onMove) return;
     const raw = e.dataTransfer.getData("text/plain");
     // getData is not readable during dragover in every browser; only guard the
     // ones we cannot decode rather than blocking a legitimate drop.
     if (raw) {
-      try {
-        if (JSON.parse(raw).listId !== listId) return;
-      } catch { /* unreadable payload: allow the drop, onDrop validates it */ }
+      const payload = parseRowPayload(raw);
+      // Not a row payload (e.g. a category drag): let the card handle it.
+      if (!payload) return;
+      e.stopPropagation();
+      if (!editable || !onMove) return;
+      if (payload.listId !== listId) return;
+    } else {
+      e.stopPropagation();
+      if (!editable || !onMove) return;
     }
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
   };
 
   const onDrop = (e) => {
+    const payload = parseRowPayload(e.dataTransfer.getData("text/plain"));
+    // Not a row payload (e.g. a category drag): bubble up to the card's onDrop.
+    if (!payload) return;
     e.stopPropagation();
     e.preventDefault();
     e.currentTarget.classList.remove("dragging");
     if (!editable || !onMove) return;
-    try {
-      const { listId: fromList, index: from } = JSON.parse(e.dataTransfer.getData("text/plain"));
-      if (fromList !== listId) return;
-      if (typeof from === "number" && from !== index) onMove(from, index);
-    } catch { /* nothing parseable was dragged */ }
+    const { listId: fromList, index: from } = payload;
+    if (fromList !== listId) return;
+    if (typeof from === "number" && from !== index) onMove(from, index);
   };
 
   const onDragEnd = (e) => {
