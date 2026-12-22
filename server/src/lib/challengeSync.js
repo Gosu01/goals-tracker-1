@@ -16,6 +16,7 @@ import {
 import { recomputeAndLog } from "../routes/dashboard.js";
 
 const structureSelect = {
+  id: true,
   settings: true,
   categories: {
     orderBy: { sortOrder: "asc" },
@@ -388,11 +389,9 @@ export async function syncChallengeStructure(userId) {
     ]);
     return true;
   } catch (err) {
-    // TEMP DIAGNOSTIC: surface the swallowed error to the client.
+    // Best effort: a failed sync must never fail the user's own write.
     console.error("[challengeSync]", stage, err);
-    const e = new Error(`SYNCERR[${stage}]: ${err && err.message ? err.message : String(err)} | meta=${JSON.stringify(err && err.meta ? err.meta : null)} | code=${err && err.code}`);
-    e.status = 400;
-    throw e;
+    return false;
   }
 }
 
