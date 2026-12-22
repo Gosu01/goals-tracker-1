@@ -67,13 +67,20 @@ function TrophyIcon({ size = 20 }) {
   );
 }
 
-export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
+export default function ChallengeSpotlight({ onOpen, refreshKey = 0, paused = false }) {
   const user = useGoalsStore((s) => s.user);
   const isGuest = useGoalsStore((s) => s.isGuest);
   const openAuth = useGoalsStore((s) => s.openAuth);
   const signedIn = !!user && !isGuest;
   const [data, setData] = useState(null);
   const seenRef = useRef({ id: null, rev: null, initialized: false });
+  const dataRef = useRef(null);
+  const pausedRef = useRef(paused);
+  const inFlightRef = useRef(false);
+  const queuedRef = useRef(false);
+  const rescheduleRef = useRef(null);
+  const loadRef = useRef(null);
+  pausedRef.current = paused;
 
   // Same rev-triggered dashboard refresh as the challenge modal: when the
   // partner edits the shared task structure, pull the fresh setup into the
@@ -104,27 +111,63 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
   }, []);
 
   const load = useCallback(async () => {
+    // One request at a time; a refresh asked for mid-flight runs right after.
+    if (inFlightRef.current) {
+      queuedRef.current = true;
+      return;
+    }
+    inFlightRef.current = true;
     try {
       const d = await api.challenge();
+      dataRef.current = d;
       setData(d);
       noteServerData(d);
     } catch {
       // Keep the last good state; the modal surfaces any error in detail.
+    } finally {
+      inFlightRef.current = false;
+      rescheduleRef.current?.();
+      if (queuedRef.current) {
+        queuedRef.current = false;
+        setTimeout(() => loadRef.current?.(), 0);
+      }
     }
   }, [noteServerData]);
+  loadRef.current = load;
 
   useEffect(() => {
-    if (!signedIn) {
-      seenRef.current = { id: null, rev: null, initialized: false };
-      setData(null);
-      return undefined;
-    }
+    if (signedIn) return;
+    seenRef.current = { id: null, rev: null, initialized: false };
+    dataRef.current = null;
+    setData(null);
+  }, [signedIn]);
+
+  useEffect(() => {
+    if (!signedIn) return undefined;
     let cancelled = false;
     let idleId = null;
     let idleTimer = null;
+    let pollTimer = null;
+
+    // Pending invites refresh often so an accept shows up quickly; an active
+    // challenge polls slower; no challenge at all polls slowest. Polling is
+    // skipped while the tab is hidden or the challenge modal is open (the
+    // modal runs its own poll).
+    const schedule = () => {
+      if (cancelled) return;
+      if (pollTimer) clearTimeout(pollTimer);
+      const d = dataRef.current;
+      const delay = d?.incoming || d?.outgoing ? 8000 : d?.active ? 25000 : 60000;
+      pollTimer = setTimeout(async () => {
+        if (cancelled) return;
+        if (!document.hidden && !pausedRef.current) await load();
+        schedule();
+      }, delay);
+    };
+    rescheduleRef.current = schedule;
 
     const run = () => {
-      if (cancelled || document.hidden) return;
+      if (cancelled || document.hidden || pausedRef.current) return;
       load();
     };
 
@@ -135,25 +178,32 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
     } else {
       idleTimer = setTimeout(run, 500);
     }
-
-    // Poll only while the tab is visible; a hidden tab fires nothing.
-    const timer = setInterval(() => {
-      if (!document.hidden) load();
-    }, 30000);
+    schedule();
 
     const onVisibility = () => {
-      if (!document.hidden) load();
+      if (!document.hidden && !pausedRef.current) load();
     };
     document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
       cancelled = true;
+      rescheduleRef.current = null;
       if (idleId != null && typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idleId);
       if (idleTimer) clearTimeout(idleTimer);
-      clearInterval(timer);
+      if (pollTimer) clearTimeout(pollTimer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [signedIn, load, refreshKey]);
+  }, [signedIn, load]);
+
+  // A challenge action in the modal bumps refreshKey: refresh right away
+  // instead of waiting for the next poll.
+  const lastKeyRef = useRef(refreshKey);
+  useEffect(() => {
+    if (!signedIn) return;
+    if (lastKeyRef.current === refreshKey) return;
+    lastKeyRef.current = refreshKey;
+    load();
+  }, [signedIn, refreshKey, load]);
 
   const active = data?.active || null;
   const incoming = data?.incoming || null;

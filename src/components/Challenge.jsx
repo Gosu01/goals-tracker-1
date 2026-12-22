@@ -469,7 +469,7 @@ function HistoryList({ history, onClear, busy }) {
   );
 }
 
-export default function Challenge({ onClose }) {
+export default function Challenge({ onClose, onChanged }) {
   const panelRef = useDialogBehavior(true, onClose);
   const user = useGoalsStore((s) => s.user);
   const isGuest = useGoalsStore((s) => s.isGuest);
@@ -588,6 +588,8 @@ export default function Challenge({ onClose }) {
       if (data && typeof data === "object" && Array.isArray(data.tiers)) {
         setState({ loading: false, error: null, data });
         noteServerData(data);
+        // Tell the dashboard card right away instead of waiting for its poll.
+        onChanged?.();
       }
       if (okText) setNotice(okText);
       return data;
