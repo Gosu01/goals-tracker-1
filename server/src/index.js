@@ -87,7 +87,7 @@ app.use("/api/notes", notesRoutes);
 app.use("/api/pomodoro", pomodoroRoutes);
 app.use("/api/leaderboard", leaderboardRoutes);
 
-app.get("/api/health", (_req, res) => res.json({ ok: true }));
+app.get("/api/health", (_req, res) => res.json({ ok: true, features: ["challenges"] }));
 
 // Serve the built frontend (same origin) when present: the build output lives
 // in ../dist relative to server/ in the monorepo. This lets Render host the
