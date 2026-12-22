@@ -1415,6 +1415,9 @@ function RewardsGrid({ category, rewards, onClaim, onUnclaim, onAddReward, onUpd
   onAddReward, onUpdateReward, onDeleteReward,
 }) {
   const editMode = useGoalsStore((s) => s.editMode);
+  const dashboard = useGoalsStore((s) => s.dashboard);
+  const selectedMonth = useGoalsStore((s) => s.selectedMonth);
+  const viewingHistory = useGoalsStore((s) => s.viewingHistory);
   const [confirmDeleteCat, setConfirmDeleteCat] = useState(false);
   const [editName, setEditName] = useState(false);
   const [nameDraft, setNameDraft] = useState(category.name);
@@ -1451,9 +1454,14 @@ function RewardsGrid({ category, rewards, onClaim, onUnclaim, onAddReward, onUpd
   const pct = Math.round(categoryPct(category));
   const weightsSum = category.isRewards ? 100 : categoryWeightsSum(category);
   const weightsOff = !category.isRewards && (category.actions || []).length > 0 && weightsSum !== 100;
-  // Where today "should be" in the month: day-of-month pace as a 0-100 score.
+  // Where today "should be": challenge pace while its window is live, else
+  // day-of-month pace as a 0-100 score.
   const expectedPace = (() => {
     const now = new Date();
+    const liveKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    if (!viewingHistory && selectedMonth === liveKey && dashboard?.stats?.challenge) {
+      return dashboard.stats.expectedPercent ?? 0;
+    }
     const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
     return (now.getDate() / Math.max(daysInMonth, 1)) * 100;
   })();

@@ -73,28 +73,34 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
   const openAuth = useGoalsStore((s) => s.openAuth);
   const signedIn = !!user && !isGuest;
   const [data, setData] = useState(null);
-  const seenRef = useRef({ id: null, rev: null });
+  const seenRef = useRef({ id: null, rev: null, initialized: false });
 
   // Same rev-triggered dashboard refresh as the challenge modal: when the
   // partner edits the shared task structure, pull the fresh setup into the
-  // live store once per revision.
+  // live store once per revision. The first snapshot after login is already
+  // reflected in the dashboard, so only later id/rev changes trigger a refresh.
   const noteServerData = useCallback((d) => {
     const actData = d?.active;
     const prev = seenRef.current;
     if (!actData) {
-      seenRef.current = { id: null, rev: null };
+      seenRef.current = { id: null, rev: null, initialized: true };
       return;
     }
     const rev = Number(actData.setupRev) || 0;
-    if (prev.id === actData.id && prev.rev != null && prev.rev !== rev) {
+    if (!prev.initialized) {
+      seenRef.current = { id: actData.id, rev, initialized: true };
+      return;
+    }
+    const changed = prev.id !== actData.id || (prev.rev != null && prev.rev !== rev);
+    if (changed) {
       Promise.resolve(useGoalsStore.getState().refreshFromServer?.())
         .then((ok) => {
-          if (ok) seenRef.current = { id: actData.id, rev };
+          if (ok) seenRef.current = { id: actData.id, rev, initialized: true };
         })
         .catch(() => {});
       return;
     }
-    seenRef.current = { id: actData.id, rev };
+    seenRef.current = { id: actData.id, rev, initialized: true };
   }, []);
 
   const load = useCallback(async () => {
@@ -109,6 +115,7 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
 
   useEffect(() => {
     if (!signedIn) {
+      seenRef.current = { id: null, rev: null, initialized: false };
       setData(null);
       return undefined;
     }

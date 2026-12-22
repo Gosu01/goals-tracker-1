@@ -1,59 +1,48 @@
 import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
 import { aggregateResultsPct, calculateDashboardState } from "../lib/calc.js";
-import { activeChallengeInWindow, todayUtcKey } from "../lib/challenge.js";
+import { activeChallengeInWindow, challengePaceWindow, todayUtcKey } from "../lib/challenge.js";
 import { requireAuth } from "../middleware/auth.js";
 import { createHttpError } from "../validation/validate.js";
 
 const router = Router();
 
+const categoryInclude = {
+  actions: { orderBy: { sortOrder: "asc" } },
+  results: { orderBy: { sortOrder: "asc" } },
+  rewards: true,
+};
+
 async function loadDashboardForDate(userId, date, monthOffset = 0) {
-  const categories = await prisma.category.findMany({
-    where: { userId },
-    orderBy: { sortOrder: "asc" },
-    include: {
-      actions: { orderBy: { sortOrder: "asc" } },
-      results: { orderBy: { sortOrder: "asc" } },
-      rewards: true,
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      settings: true,
+      categories: { orderBy: { sortOrder: "asc" }, include: categoryInclude },
     },
   });
-  return calculateDashboardState(categories, date, monthOffset);
+  const challenge = monthOffset === 0 ? challengePaceWindow(user?.settings, todayUtcKey()) : null;
+  return calculateDashboardState(user?.categories || [], date, monthOffset, challenge);
 }
 
 /**
- * Load a user's dashboard in ONE query (user + monthOffset + categories with
- * actions/results/rewards). Every DB round-trip costs ~0.7s from the function
- * region, so GET /dashboard and the auth responses use this instead of
- * separate user + category queries.
+ * Load a user's dashboard in ONE query (user + monthOffset + settings +
+ * categories with actions/results/rewards). Every DB round-trip costs ~0.7s
+ * from the function region, so GET /dashboard and the auth responses use this
+ * instead of separate user + category queries.
  */
 export async function loadDashboardForUser(userId, date = new Date(), monthOffset = null) {
-  if (monthOffset != null) {
-    const categories = await prisma.category.findMany({
-      where: { userId },
-      orderBy: { sortOrder: "asc" },
-      include: {
-        actions: { orderBy: { sortOrder: "asc" } },
-        results: { orderBy: { sortOrder: "asc" } },
-        rewards: true,
-      },
-    });
-    return calculateDashboardState(categories, date, monthOffset);
-  }
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: {
       monthOffset: true,
-      categories: {
-        orderBy: { sortOrder: "asc" },
-        include: {
-          actions: { orderBy: { sortOrder: "asc" } },
-          results: { orderBy: { sortOrder: "asc" } },
-          rewards: true,
-        },
-      },
+      settings: true,
+      categories: { orderBy: { sortOrder: "asc" }, include: categoryInclude },
     },
   });
-  return calculateDashboardState(user?.categories || [], date, user?.monthOffset || 0);
+  const offset = monthOffset != null ? Number(monthOffset) || 0 : user?.monthOffset || 0;
+  const challenge = offset === 0 ? challengePaceWindow(user?.settings, todayUtcKey()) : null;
+  return calculateDashboardState(user?.categories || [], date, offset, challenge);
 }
 
 /** Recompute + upsert today's ProgressLog. Returns dashboard + log. */

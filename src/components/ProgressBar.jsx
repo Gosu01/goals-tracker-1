@@ -30,8 +30,9 @@ export default function ProgressBar() {
     if (isLive) {
       const quality = dashboard?.stats?.qualityPercent ?? 0;
       const expected = dashboard?.stats?.expectedPercent ?? 0;
-      const daysDone = dashboard?.meta?.dayOfMonth ?? 0;
-      const daysInMonth = dashboard?.meta?.daysInMonth ?? daysTotal;
+      const challenge = dashboard?.stats?.challenge || null;
+      const daysDone = challenge ? challenge.day : (dashboard?.meta?.dayOfMonth ?? 0);
+      const daysInMonth = challenge ? challenge.days : (dashboard?.meta?.daysInMonth ?? daysTotal);
       return {
         actual: quality,
         expected,
@@ -106,7 +107,7 @@ export default function ProgressBar() {
           color: !isLive ? "#FFA14D" : "var(--color-accent)",
           letterSpacing: "0.04em",
         }} title="Month shown below is set from the header">
-          {title}{hasData ? ` · Day ${monthStats.daysCompleted}/${daysTotal}` : ` · Day 0/${daysTotal}`}
+          {title}{hasData ? ` · Day ${monthStats.daysCompleted}/${monthStats.daysTotal}` : ` · Day 0/${monthStats?.daysTotal ?? daysTotal}`}
         </span>
       </div>
 
@@ -170,7 +171,7 @@ export default function ProgressBar() {
           <div className="mb-2" style={{ color: "var(--color-text-tertiary)" }}><IconInbox size={30} /></div>
           <div className="text-sm font-semibold text-heading">No data yet for {title}</div>
           <div className="text-xs text-text-tertiary mt-1">
-            Actual –% · Expected –% · Days 0/{daysTotal}
+            Actual –% · Expected –% · Days 0/{monthStats?.daysTotal ?? daysTotal}
           </div>
         </div>
       )}

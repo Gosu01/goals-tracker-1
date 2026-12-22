@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { userData } from "../data/goals";
 import { aggregateResultsPct, computeOverallPct } from "../lib/score";
+import { useGoalsStore } from "../store/useGoalsStore";
 
 const TRACK = "rgba(229, 246, 240, 0.22)"; // bright ring base so the arc reads against it
 const EXECUTION = "#DB6088"; // pink — execution (matches dashboard chart)
@@ -11,6 +12,16 @@ const EXPECTED = "#B4C2BD"; // small grey expected marker
 
 export default function StatsBar({ cats }) {
   const [moneyHidden, setMoneyHidden] = useState(true);
+  const dashboard = useGoalsStore((s) => s.dashboard);
+  const selectedMonth = useGoalsStore((s) => s.selectedMonth);
+  const viewingHistory = useGoalsStore((s) => s.viewingHistory);
+
+  const now = new Date();
+  const liveKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const liveChallenge =
+    !viewingHistory && selectedMonth === liveKey && dashboard?.stats?.challenge
+      ? dashboard.stats.challenge
+      : null;
 
   const stats = useMemo(() => {
     const actives = (cats || []).filter((c) => !c.isRewards);
@@ -48,7 +59,9 @@ export default function StatsBar({ cats }) {
     const moneyTarget = moneyItems.reduce((s, r) => s + (r.target || 0), 0) || 1000;
     const moneyPct = moneyTarget > 0 ? Math.min(Math.round((moneyCurrent / moneyTarget) * 100), 100) : 0;
 
-    const expectedPct = Math.round((userData.daysPassed / userData.totalDays) * 100);
+    const expectedPct = liveChallenge
+      ? Math.round(dashboard?.stats?.expectedPercent ?? liveChallenge.expected ?? 0)
+      : Math.round((userData.daysPassed / userData.totalDays) * 100);
 
     return [
       {
@@ -83,13 +96,15 @@ export default function StatsBar({ cats }) {
         key: "days",
         label: "Days",
         pct: expectedPct,
-        center: `${userData.daysPassed}/${userData.totalDays}`,
-        sub: "of the month",
+        center: liveChallenge
+          ? `${liveChallenge.day}/${liveChallenge.days}`
+          : `${userData.daysPassed}/${userData.totalDays}`,
+        sub: liveChallenge ? "of the challenge" : "of the month",
         color: DAYS,
         textColor: "var(--color-text-primary)",
       },
     ].map((s) => ({ ...s, expectedPct }));
-  }, [cats, moneyHidden]);
+  }, [cats, moneyHidden, liveChallenge, dashboard]);
 
   return (
     <div

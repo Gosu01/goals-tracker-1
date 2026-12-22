@@ -32,32 +32,51 @@ export default function ProgressChart({ logs, dashboard }) {
   const [hoverDay, setHoverDay] = useState(null);
   const svgRef = useRef(null);
 
-  const totalDays = (() => {
-    const [y, m] = (selectedMonth || "").split("-").map(Number);
-    return y && m ? new Date(y, m, 0).getDate() : userData.totalDays;
-  })();
   const metaDate = dashboard?.meta?.currentDate ? new Date(dashboard.meta.currentDate) : new Date();
   const viewYear = Number((selectedMonth || "").split("-")[0]) || metaDate.getFullYear();
   const viewMonth = Number((selectedMonth || "").split("-")[1]) || (metaDate.getMonth() + 1);
+  const now = new Date();
+  const isLiveMonth = viewYear === now.getFullYear() && viewMonth === now.getMonth() + 1;
+  const challenge =
+    isLiveMonth && dashboard?.stats?.challenge ? dashboard.stats.challenge : null;
+  const calendarDays = (() => {
+    const [y, m] = (selectedMonth || "").split("-").map(Number);
+    return y && m ? new Date(y, m, 0).getDate() : userData.totalDays;
+  })();
+  const totalDays = challenge ? challenge.days : calendarDays;
   const resultsPct = Math.round(aggregateResultsPct(dashboard?.categories));
 
+  const challengeStartMs = challenge
+    ? Date.parse(`${challenge.startDate}T00:00:00.000Z`)
+    : NaN;
   const points = (logs || [])
-    .map((l) => ({
-      day: l.dayOfMonth,
-      value: l.qualityScore,
-      results: l.resultsScore,
-      dateKey: `${l.year}-${l.month}-${l.dayOfMonth}`,
-    }))
-    .filter((p) => (Number(String(p.dateKey || "").split("-")[0]) === viewYear && Number(String(p.dateKey || "").split("-")[1]) === viewMonth))
-    .filter((p) => p.day >= 1 && p.day <= totalDays)
+    .map((l) => {
+      const day =
+        challenge && Number.isFinite(challengeStartMs)
+          ? Math.round(
+              (Date.UTC(l.year, l.month - 1, l.dayOfMonth) - challengeStartMs) / 86400000
+            ) + 1
+          : l.dayOfMonth;
+      return {
+        day,
+        value: l.qualityScore,
+        results: l.resultsScore,
+        dateKey: `${l.year}-${l.month}-${l.dayOfMonth}`,
+      };
+    })
+    .filter((p) =>
+      challenge
+        ? true
+        : Number(String(p.dateKey || "").split("-")[0]) === viewYear &&
+          Number(String(p.dateKey || "").split("-")[1]) === viewMonth
+    )
+    .filter((p) => Number.isFinite(p.day) && p.day >= 1 && p.day <= totalDays)
     .sort((a, b) => a.day - b.day);
 
   // Live "today" point: use the real quality score from dashboard, not synthetic logs.
   // Today only counts when it actually moved the score. A carried-over value is
   // not progress, so a day with no task done shows no point at all; the line
   // simply continues from the last day that did progress.
-  const now = new Date();
-  const isLiveMonth = viewYear === now.getFullYear() && viewMonth === now.getMonth() + 1;
   const atMidnight = now.getHours() === 0 && now.getMinutes() === 0;
   const liveScore = dashboard?.stats?.qualityPercent ?? (points.length ? points[points.length - 1].value : 0);
   const lastLoggedDay = points.length ? points[points.length - 1].day : null;
@@ -67,7 +86,11 @@ export default function ProgressChart({ logs, dashboard }) {
   // point is attached in the live month so the line ends on the current day;
   // past months end on their last real data day.
   const showLiveToday = isLiveMonth && !atMidnight;
-  const today = showLiveToday ? now.getDate() : (lastLoggedDay ?? 1);
+  const today = showLiveToday
+    ? challenge
+      ? Math.max(0, Math.min(Number(challenge.day) || 0, totalDays))
+      : now.getDate()
+    : (lastLoggedDay ?? 1);
   const origin = { day: 0, value: 0 };
 
   // Day 0 sits on the left axis and the last day on the right one, so the
@@ -92,7 +115,7 @@ export default function ProgressChart({ logs, dashboard }) {
     const out = [];
     let carried = null;
     let started = false;
-    const dayMax = showLiveToday ? now.getDate() : lastLoggedDay;
+    const dayMax = showLiveToday ? today : lastLoggedDay;
     for (let day = 1; day <= (dayMax ?? 0); day++) {
       if (byDay.has(day)) carried = byDay.get(day);
       if (carried == null) continue; // no data for this day yet: leave the gap
@@ -108,7 +131,7 @@ export default function ProgressChart({ logs, dashboard }) {
     if (typeof p.value !== "number") continue;
     execByDay.set(p.day, p.value);
   }
-  if (showLiveToday) execByDay.set(now.getDate(), Number(liveScore) || 0);
+  if (showLiveToday && today >= 1) execByDay.set(today, Number(liveScore) || 0);
   const execSteps = stepsFrom(execByDay);
   const actualPath = execSteps.length
     ? `M ${x(origin.day)} ${y(origin.value)}` + execSteps.map((p) => ` L ${x(p.day)} ${y(p.value)}`).join("")
@@ -121,7 +144,7 @@ export default function ProgressChart({ logs, dashboard }) {
   for (const p of points) {
     if (typeof p.results === "number") resByDay.set(p.day, p.results);
   }
-  if (showLiveToday) resByDay.set(now.getDate(), resultsPct);
+  if (showLiveToday && today >= 1) resByDay.set(today, resultsPct);
   const resSteps = stepsFrom(resByDay);
   const resultsPath = resSteps.length
     ? `M ${x(origin.day)} ${y(origin.value)}` + resSteps.map((p) => ` L ${x(p.day)} ${y(p.value)}`).join("")
@@ -140,6 +163,10 @@ export default function ProgressChart({ logs, dashboard }) {
       : "ON TRACK";
 
   const handleMove = (e) => {
+    if (today < 1) {
+      setHoverDay(null);
+      return;
+    }
     const rect = svgRef.current?.getBoundingClientRect();
     if (!rect) return;
     const px = ((e.clientX - rect.left) / rect.width) * w;
@@ -209,7 +236,7 @@ export default function ProgressChart({ logs, dashboard }) {
           className="w-full h-auto sm:block"
           style={{ minHeight: `${hMobile}px`, position: "relative", zIndex: 10 }}
           role="img"
-          aria-label={`Progress from day 1 to ${today}. Current score ${Math.round(liveScore)}%, expected ${Math.round(expectedToday)}%. Status ${lastStatus}.`}
+          aria-label={`Progress day ${today} of ${totalDays}. Current score ${Math.round(liveScore)}%, expected ${Math.round(expectedToday)}%. Status ${lastStatus}.`}
           onMouseMove={handleMove}
           onMouseLeave={() => setHoverDay(null)}
         >
@@ -293,7 +320,7 @@ export default function ProgressChart({ logs, dashboard }) {
           })()}
 
           {/* Today's live points: only while the current day is in progress */}
-          {showLiveToday ? (
+          {showLiveToday && today >= 1 ? (
             <>
               {/* Execution: pink with turquoise border */}
               <circle cx={x(today)} cy={y(liveScore)} r="3" fill={PINK} stroke={ACCENT} strokeWidth="1" />

@@ -120,6 +120,32 @@ export function activeChallengeInWindow(settings, today = todayUtcKey()) {
   return today >= act.startDate && today <= endDate ? act : null;
 }
 
+// Pace window for the live dashboard: while a challenge is upcoming or active,
+// its day count and expected pace replace the calendar month's. Returns null
+// once the window is over (or the stored dates are unusable) so the dashboard
+// falls back to calendar math.
+export function challengePaceWindow(settings, today = todayUtcKey()) {
+  const act = normalizeChallenge(settings).active;
+  if (!act || !act.startDate) return null;
+  if (Number.isNaN(parseKey(act.startDate).getTime())) return null;
+  const days = cleanDays(act.days);
+  const endDate = addDays(act.startDate, days - 1);
+  if (today > endDate) return null;
+  const upcoming = today < act.startDate;
+  const day = upcoming ? 0 : diffDays(act.startDate, today) + 1;
+  const expected = upcoming ? 0 : Math.min(100, Math.round((day / days) * 100));
+  return {
+    id: act.id || null,
+    startDate: act.startDate,
+    endDate,
+    days,
+    status: upcoming ? "upcoming" : "active",
+    day,
+    daysLeft: upcoming ? days : Math.max(0, days - day),
+    expected,
+  };
+}
+
 // Real categories only: the Rewards list and categories with no actions are
 // not part of the race score (same filter as calculateOverallQuality).
 export const raceCategories = (categories) =>

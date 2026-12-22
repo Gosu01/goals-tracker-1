@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { categories as seedCategories, generateRewardTiers } from "../data/goals";
-import { calculateDashboardState, aggregateResultsPct } from "../lib/score";
+import { calculateDashboardState, aggregateResultsPct, setChallengeWindow } from "../lib/score";
 import { api, setAccessToken, getAccessToken } from "../lib/api";
 import { generateGuestLogs } from "../lib/guestLogs";
 import { seedGuestProgress } from "../lib/seedExamples";
@@ -579,7 +579,7 @@ export const useGoalsStore = create(
 
         const apply = (snapshot) => {
           const data = Array.isArray(snapshot) ? snapshot : [];
-          const dashboard = calculateDashboardState(data, dateOfMonthKey(key), 0);
+          const dashboard = calculateDashboardState(data, dateOfMonthKey(key), 0, null);
           set({
             selectedMonth: key,
             viewingHistory: true,
@@ -615,7 +615,7 @@ export const useGoalsStore = create(
         const [y, m, d] = String(dayKey || "").split("-").map(Number);
         if (!y || !m) return;
         const liveCategories = get().liveCategories || deepClone(get().categories);
-        const dashboard = calculateDashboardState(data, new Date(y, m - 1, d || 1), 0);
+        const dashboard = calculateDashboardState(data, new Date(y, m - 1, d || 1), 0, null);
         set({
           selectedMonth: monthKeyOf(new Date(y, m - 1, 1)),
           viewingHistory: true,
@@ -689,6 +689,7 @@ export const useGoalsStore = create(
       // data before logging in gets it back.
       enterGuest: ({ error = null, sessionStarted = true } = {}) => {
         setIdentityScope(null);
+        setChallengeWindow(null);
         // A guest blob that carries a signed-in identity is really account
         // state written here before the scope switched (the persist subscriber
         // ran after the write). Showing it would resurrect the account as
@@ -775,6 +776,7 @@ export const useGoalsStore = create(
         // Bind the namespace to this account before any state is written, so
         // its blob cannot land in the guest slot.
         setIdentityScope(email);
+        setChallengeWindow(null);
         // Account-level flags come from this account's own blob. Without this
         // a half-finished signup on another account followed the user in and
         // ran the goal picker (which prunes) on an account full of history.
@@ -874,6 +876,7 @@ export const useGoalsStore = create(
         });
         // The bottom subscriber already mirrors categories into the local
         // profile slot, so no explicit persistLocalProfile() here.
+        setChallengeWindow(dashboard?.stats?.challenge || null);
         const d = calculateDashboardState(get().categories, new Date(), get().monthOffset);
         set({ dashboard: d, bootstrapped: true });
         // A guest bootstrap has already stamped lastMonthKey with the current
@@ -1087,6 +1090,7 @@ export const useGoalsStore = create(
             // lose every offline change made during the outage.
             lastSyncedAt: new Date().toISOString(),
           });
+          setChallengeWindow(dashboard?.stats?.challenge || null);
           get().checkMonthRollover();
           get().derive();
           get().ensureDailyLog(get().categories, get().dashboard);
@@ -1161,6 +1165,7 @@ export const useGoalsStore = create(
             };
             if (progress) patch.progressLogs = mapServerLogs(progress);
             set(patch);
+            setChallengeWindow(dashboard?.stats?.challenge || null);
             get().derive();
             get().ensureDailyLog(get().categories, get().dashboard);
             return true;
@@ -1177,6 +1182,7 @@ export const useGoalsStore = create(
         if (get().isGuest) throw new Error("Not authenticated");
         const payload = { mode, categories: get().categories };
         const { dashboard } = await api.sync(payload);
+        setChallengeWindow(dashboard?.stats?.challenge || null);
         set({ categories: ensureRewardTiers(deepClone(dashboard.categories)), lastSyncedAt: new Date().toISOString() });
         const d = calculateDashboardState(get().categories, new Date(), get().monthOffset);
         set({ dashboard: d, bootstrapped: true });
@@ -1195,7 +1201,9 @@ export const useGoalsStore = create(
         const resultsScore = Math.round(aggregateResultsPct(nextCategories) * 10) / 10;
         const qualityScore = dashboard?.stats?.qualityPercent ?? 0;
         const daysInMonth = dashboard?.meta?.daysInMonth ?? 30;
-        const expectedScore = Math.round(((d / daysInMonth) * 100) * 10) / 10;
+        const expectedScore = dashboard?.stats?.challenge
+          ? Math.round(dashboard.stats.expectedPercent * 10) / 10
+          : Math.round(((d / daysInMonth) * 100) * 10) / 10;
         const progressLogs = [
           ...(s.progressLogs || []).filter((l) => !(l.year === y && l.month === m && l.dayOfMonth === d)),
           { year: y, month: m, dayOfMonth: d, qualityScore, expectedScore, resultsScore },
@@ -1261,7 +1269,12 @@ export const useGoalsStore = create(
         const daysInMonth = dashboard?.meta?.daysInMonth
           ?? get().dashboard?.meta?.daysInMonth
           ?? 30;
-        const expectedScore = Math.round(((d / daysInMonth) * 100) * 10) / 10;
+        const challenge = dashboard?.stats?.challenge ?? get().dashboard?.stats?.challenge ?? null;
+        const expectedPercent =
+          dashboard?.stats?.expectedPercent ?? get().dashboard?.stats?.expectedPercent ?? 0;
+        const expectedScore = challenge
+          ? Math.round(expectedPercent * 10) / 10
+          : Math.round(((d / daysInMonth) * 100) * 10) / 10;
         const logs = (get().progressLogs || []).filter(
           (l) => !(l.year === y && l.month === m && l.dayOfMonth === d)
         );
@@ -1286,7 +1299,9 @@ export const useGoalsStore = create(
         const resultsScore = Math.round(aggregateResultsPct(categories) * 10) / 10;
         const qualityScore = dashboard?.stats?.qualityPercent ?? 0;
         const daysInMonth = dashboard?.meta?.daysInMonth ?? 30;
-        const expectedScore = Math.round(((d / daysInMonth) * 100) * 10) / 10;
+        const expectedScore = dashboard?.stats?.challenge
+          ? Math.round(dashboard.stats.expectedPercent * 10) / 10
+          : Math.round(((d / daysInMonth) * 100) * 10) / 10;
         set({
           progressLogs: [
             ...logs,
@@ -1699,6 +1714,7 @@ export const useGoalsStore = create(
               const categories = normalizeResetTypes(
                 ensureRewardTiers(deepClone(serverDashboard.categories || []))
               );
+              setChallengeWindow(serverDashboard?.stats?.challenge || null);
               const dashboard = calculateDashboardState(categories, new Date(), 0);
               set({
                 categories,

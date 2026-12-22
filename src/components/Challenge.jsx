@@ -455,30 +455,37 @@ export default function Challenge({ onClose }) {
   const [partner, setPartner] = useState(null);
   const [members, setMembers] = useState({ loading: false, list: [], error: null });
   const [confirmLeave, setConfirmLeave] = useState(false);
-  const seenRef = useRef({ id: null, rev: null });
+  const seenRef = useRef({ id: null, rev: null, initialized: false });
 
   const days = clampDays(daysInput);
 
   // When the partner changes the shared task structure the server bumps
   // setupRev on both sides. Pull the fresh dashboard into the live store once
   // per revision; retry on the next poll if unsent local edits blocked it.
+  // The first snapshot after login is already reflected in the dashboard, so
+  // only later id/rev changes trigger a refresh.
   const noteServerData = useCallback((data) => {
     const actData = data?.active;
     const prev = seenRef.current;
     if (!actData) {
-      seenRef.current = { id: null, rev: null };
+      seenRef.current = { id: null, rev: null, initialized: true };
       return;
     }
     const rev = Number(actData.setupRev) || 0;
-    if (prev.id === actData.id && prev.rev != null && prev.rev !== rev) {
+    if (!prev.initialized) {
+      seenRef.current = { id: actData.id, rev, initialized: true };
+      return;
+    }
+    const changed = prev.id !== actData.id || (prev.rev != null && prev.rev !== rev);
+    if (changed) {
       Promise.resolve(useGoalsStore.getState().refreshFromServer?.())
         .then((ok) => {
-          if (ok) seenRef.current = { id: actData.id, rev };
+          if (ok) seenRef.current = { id: actData.id, rev, initialized: true };
         })
         .catch(() => {});
       return;
     }
-    seenRef.current = { id: actData.id, rev };
+    seenRef.current = { id: actData.id, rev, initialized: true };
   }, []);
 
   const refresh = useCallback(async () => {
@@ -494,7 +501,10 @@ export default function Challenge({ onClose }) {
   }, [noteServerData]);
 
   useEffect(() => {
-    if (!signedIn) return undefined;
+    if (!signedIn) {
+      seenRef.current = { id: null, rev: null, initialized: false };
+      return undefined;
+    }
     refresh();
     // Poll only while the tab is visible; refresh immediately on return.
     const timer = setInterval(() => {
@@ -601,7 +611,15 @@ export default function Challenge({ onClose }) {
       return;
     }
     setConfirmLeave(false);
-    await act(() => api.leaveChallenge(), "Challenge ended for both of you.");
+    const data = await act(() => api.leaveChallenge(), "Challenge ended for both of you.");
+    if (data) {
+      // Leaving drops the live challenge window: pull the calendar dashboard.
+      try {
+        await Promise.resolve(useGoalsStore.getState().refreshFromServer?.());
+      } catch {
+        // The next reload fetches the calendar dashboard anyway.
+      }
+    }
   };
 
   const data = state.data;
