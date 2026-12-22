@@ -428,7 +428,8 @@ html[data-theme="dark"] {
   .modal-panel,
   .settings-drawer,
   .print-toolbar,
-  .nav-blur {
+  .nav-blur,
+  .cookie-card {
     backdrop-filter: var(--glass-blur);
     -webkit-backdrop-filter: var(--glass-blur);
   }
@@ -1207,6 +1208,18 @@ html[data-theme="dark"] {
 
 .cookie-banner-in { animation: toast-in 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
 
+/* Cookie notice sits over live page content, so it needs an opaque enough
+   glass fill to stay readable instead of letting text bleed through. */
+.cookie-card {
+  background: linear-gradient(145deg, var(--color-elevated), var(--color-base));
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    inset 0 1px 0 rgba(var(--edge-rgb), 0.92),
+    0 0 0 1px rgba(var(--shadow-rgb), 0.06),
+    0 20px 48px -18px rgba(var(--shadow-rgb), 0.45);
+}
+
 /* Theme-aware product captures on the landing page: phone vs laptop layout
    and light vs dark artwork are chosen purely from viewport + data-theme. */
 .theme-shot { display: none; }
@@ -1366,7 +1379,8 @@ html[data-theme="dark"] .print-overlay { background-image: var(--ambient-image);
   .settings-drawer,
   .print-toolbar,
   .nav-blur,
-  .card {
+  .card,
+  .cookie-card {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }

@@ -20,7 +20,7 @@ export default function CookieBanner() {
       role="region"
       aria-label="Cookie notice"
     >
-      <div className="card p-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div className="cookie-card p-4 flex flex-col gap-3 sm:flex-row sm:items-center">
         <p className="text-xs leading-relaxed text-muted grow">
           We use analytics cookies to see how {BRAND.name} is used. They load only if you accept.
         </p>

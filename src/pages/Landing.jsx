@@ -132,7 +132,7 @@ function LandingNav({ signedIn }) {
         <div className="flex md:hidden items-center gap-2">
           <ThemeToggle />
           <button
-            className="grid place-items-center w-9 h-9 rounded-lg cursor-pointer"
+            className="grid place-items-center w-11 h-11 rounded-lg cursor-pointer"
             style={{ border: "1px solid var(--color-border-active)", color: "var(--color-text-primary)" }}
             onClick={() => setOpen((v) => !v)}
             aria-expanded={open}
@@ -224,7 +224,7 @@ function RealScreens() {
           <span className="ml-2 text-[11px] text-text-tertiary">Paceline — this month</span>
         </div>
         <div
-          className="overflow-hidden rounded-[20px]"
+          className="relative overflow-hidden rounded-[20px]"
           style={{ background: "var(--color-base)", border: "1px solid var(--color-border-subtle)", boxShadow: "inset 0 1px 2px rgba(var(--shadow-rgb), 0.06)" }}
         >
           <img
@@ -267,6 +267,11 @@ function RealScreens() {
             loading="lazy"
             decoding="async"
             className="theme-shot theme-mobile theme-dark-shot mx-auto w-[250px]"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-14 sm:h-20"
+            style={{ background: "linear-gradient(to top, var(--color-base), transparent)" }}
           />
         </div>
       </div>

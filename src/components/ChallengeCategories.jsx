@@ -98,7 +98,7 @@ export default function ChallengeCategories({
                   </span>
                   {showPace && (
                     <span
-                      className="px-1.5 py-0.5 rounded-full text-[9px] font-bold tabular-nums shrink-0"
+                      className="px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums shrink-0"
                       style={{
                         background: "rgba(var(--tint-rgb), 0.06)",
                         color: "var(--color-text-tertiary)",

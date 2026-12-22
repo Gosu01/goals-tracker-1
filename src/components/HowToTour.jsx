@@ -220,7 +220,7 @@ function DemoRings() {
                 style={{ transition: "stroke-dashoffset 1s cubic-bezier(0.22,1,0.36,1)" }}
               />
             </svg>
-            <span className="text-[9px] text-text-tertiary">{r.label}</span>
+            <span className="text-[10px] text-text-tertiary">{r.label}</span>
           </div>
         );
       })}

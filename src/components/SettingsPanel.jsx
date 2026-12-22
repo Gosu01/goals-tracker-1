@@ -301,7 +301,7 @@ export default function SettingsPanel({ open, onClose, onOpenTour, onOpenAnalysi
                   type="button"
                   onClick={() => setThemePreference(id)}
                   aria-pressed={themePreference === id}
-                  className="h-9 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  className="h-10 sm:h-9 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                   style={
                     themePreference === id
                       ? { background: "var(--color-accent)", color: "var(--color-on-accent)" }

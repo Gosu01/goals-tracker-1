@@ -252,7 +252,7 @@ export default function FlipClock({ open, onClose, session, onSession }) {
                     style={{ background: "rgba(var(--edge-rgb), 0.64)", color: "var(--color-text-primary)", border: "1px solid var(--color-border-subtle)" }}
                     aria-label={`- ${d.label}`}
                   >−</button>
-                  <span className="text-[9px] font-semibold uppercase tracking-wider" style={{ color: "var(--color-text-tertiary)" }}>{d.label}</span>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "var(--color-text-tertiary)" }}>{d.label}</span>
                 </div>
               ))}
             </div>

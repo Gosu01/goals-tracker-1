@@ -233,7 +233,7 @@ export default function PlanPage({ categories, onBack }) {
               className="absolute left-0 right-0"
               style={{ top: `${topPct(h * 60)}%`, height: `${bandH}%`, borderTop: "1px solid var(--color-border-subtle)" }}
             >
-              <span className="absolute left-1.5 text-[9px] font-mono text-text-tertiary" style={{ top: "2px" }}>
+              <span className="absolute left-1.5 text-[10px] font-mono text-text-secondary" style={{ top: "2px" }}>
                 {hourLabel(h)}
               </span>
             </div>
@@ -318,7 +318,7 @@ export default function PlanPage({ categories, onBack }) {
                     <span className="font-normal italic text-text-secondary">&nbsp;·&nbsp;{row.note}</span>
                   )}
                 </span>
-                <span className="shrink-0 text-[9px] mono text-text-secondary">{row.start}–{row.end}</span>
+                <span className="shrink-0 text-[10px] mono text-text-secondary">{row.start}–{row.end}</span>
                 <span className="ml-auto shrink-0 flex items-center gap-0.5">
                   <button
                     onClick={() => openEditFor(row)}
@@ -338,7 +338,7 @@ export default function PlanPage({ categories, onBack }) {
               </div>
               {bigBox && row.note && (
                 <div className="leading-tight min-w-0">
-                  <span className="text-[9px] italic text-text-secondary block truncate" title={row.note}>{row.note}</span>
+                  <span className="text-[10px] italic text-text-secondary block truncate" title={row.note}>{row.note}</span>
                 </div>
               )}
               <div className="absolute bottom-0 left-1 right-1 h-[5px] cursor-ns-resize rounded-b-md opacity-60 hover:opacity-100" style={{ background: `${color}55` }} />
@@ -610,7 +610,7 @@ export default function PlanPage({ categories, onBack }) {
                     {date.getDate()}
                   </span>
                   {count > 0 && (
-                    <span className="mt-0.5 text-[9px] font-semibold px-1.5 py-0.5 rounded-full"
+                    <span className="mt-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
                       style={{ background: "var(--color-accent-muted)", color: "var(--color-accent)" }}>
                       {count} task{count > 1 ? "s" : ""}
                     </span>
