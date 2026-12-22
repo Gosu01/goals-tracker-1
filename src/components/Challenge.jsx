@@ -282,7 +282,9 @@ export default function Challenge({ onClose }) {
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 id="challenge-title" className="text-base font-bold" style={{ color: "var(--color-heading)" }}>
-              30-Day Challenge
+              {!active && !data?.incoming && !data?.outgoing
+                ? "Start a challenge with a friend"
+                : "30-Day Challenge"}
             </h2>
             <p className="text-xs mt-0.5" style={{ color: "var(--color-text-tertiary)" }}>
               {signedIn ? subtitle : "Sign in to start a challenge"}
@@ -412,7 +414,7 @@ export default function Challenge({ onClose }) {
                   style={{ color: "var(--color-text-secondary)" }}
                   htmlFor="challenge-invite"
                 >
-                  Invite a partner
+                  Invite a friend
                 </label>
                 <div className="flex gap-2">
                   <input

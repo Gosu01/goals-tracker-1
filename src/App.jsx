@@ -18,6 +18,7 @@ import MonthEndAnalysis from "./components/MonthEndAnalysis";
 import PrintReport from "./components/PrintReport";
 import Leaderboard from "./components/Leaderboard";
 import Challenge from "./components/Challenge";
+import ChallengeSpotlight from "./components/ChallengeSpotlight";
 import PlanPage from "./components/PlanPage";
 import Landing from "./pages/Landing";
 import Legal from "./pages/Legal";
@@ -192,6 +193,7 @@ function Dashboard() {
   const [showPrint, setShowPrint] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [showChallenge, setShowChallenge] = useState(false);
+  const [challengeVersion, setChallengeVersion] = useState(0);
   const [showSettings, setShowSettings] = useState(false);
   const [showTour, setShowTour] = useState(false);
   const [view, setView] = useState("dashboard");
@@ -250,7 +252,14 @@ function Dashboard() {
         onOpenSettings={() => setShowSettings(true)}
       />
       {showLeaderboard && <Leaderboard onClose={() => setShowLeaderboard(false)} />}
-      {showChallenge && <Challenge onClose={() => setShowChallenge(false)} />}
+      {showChallenge && (
+        <Challenge
+          onClose={() => {
+            setShowChallenge(false);
+            setChallengeVersion((v) => v + 1);
+          }}
+        />
+      )}
       <SettingsPanel
         open={showSettings}
         onClose={() => setShowSettings(false)}
@@ -287,6 +296,10 @@ function Dashboard() {
         <StatsBar cats={categories} />
 
         <ProgressBar cats={categories} />
+        <ChallengeSpotlight
+          refreshKey={challengeVersion}
+          onOpen={() => setShowChallenge(true)}
+        />
         <ProgressChart logs={progressLogs} dashboard={dashboard} />
 
         {showAnalysis && (
