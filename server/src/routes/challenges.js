@@ -3,7 +3,12 @@ import { randomUUID } from "crypto";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth } from "../middleware/auth.js";
 import { cleanText, isEmail, assert, createHttpError } from "../validation/validate.js";
-import { calculateOverallQuality } from "../lib/calc.js";
+import {
+  calculateOverallQuality,
+  calculateCategoryPercent,
+  calculateActionPercent,
+  calculateResultPercent,
+} from "../lib/calc.js";
 import { displayName, computeStreak } from "./leaderboard.js";
 import { recomputeAndLog } from "./dashboard.js";
 
@@ -21,8 +26,10 @@ const DAY_MS = 86400000;
 const DEFAULT_DAYS = 30;
 const MIN_DAYS = 1;
 const MAX_DAYS = 90;
-// Every 5 percentage points behind the partner costs 1 penalty point.
-const LAG_STEP = 5;
+// A single task/result counts as "lagging" when it sits at least this many
+// percentage points behind the partner's same item. Small gaps are noise; a
+// big gap fills the penalty slot of that category.
+const LAG_GAP = 25;
 
 // Penalties are shown exactly like rewards: a tier list, with a chip on every
 // tier a player has already "unlocked" (i.e. owes).
@@ -46,8 +53,13 @@ const userSelect = {
   settings: true,
   categories: {
     select: {
-      actions: { select: { weight: true, current: true, target: true } },
-      results: { select: { weight: true, current: true, target: true, invert: true } },
+      name: true,
+      actions: {
+        select: { label: true, weight: true, current: true, target: true, invert: true },
+      },
+      results: {
+        select: { label: true, weight: true, current: true, target: true, invert: true },
+      },
     },
   },
 };
@@ -92,6 +104,89 @@ function publicInvite(inv, direction) {
   };
 }
 
+const normKey = (value) => String(value || "").trim().toLowerCase();
+const clampPct = (value) => Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0));
+
+// Real categories only: the Rewards list and categories with no actions are
+// not part of the race score (same filter as calculateOverallQuality).
+const raceCategories = (categories) =>
+  (categories || []).filter(
+    (c) => (c.actions || []).length > 0 && normKey(c.name) !== "rewards"
+  );
+
+function itemsOf(cat) {
+  return [
+    ...(cat.actions || []).map((a) => ({
+      kind: "action",
+      label: a.label,
+      pct: clampPct(calculateActionPercent(a)),
+    })),
+    ...(cat.results || []).map((r) => ({
+      kind: "result",
+      label: r.label,
+      pct: clampPct(calculateResultPercent(r)),
+    })),
+  ];
+}
+
+/**
+ * Per-category head-to-head. Categories are matched by name (the invitee gets
+ * a copy of the inviter's setup, so names and task labels line up). A task or
+ * result is "lagging" when it sits at least LAG_GAP points behind the partner's
+ * same item; every lagging item adds one penalty point to that category's slot.
+ * Only lagging labels are ever exposed — never the full task list.
+ */
+function compareCategories(youCats, partnerCats) {
+  const youActive = raceCategories(youCats);
+  const themActive = raceCategories(partnerCats);
+  const themByName = new Map(themActive.map((c) => [normKey(c.name), c]));
+  const used = new Set();
+
+  return youActive.map((yc, i) => {
+    let pc = themByName.get(normKey(yc.name)) || null;
+    if (pc) used.add(pc);
+    else if (themActive[i] && !used.has(themActive[i])) {
+      pc = themActive[i];
+      used.add(pc);
+    }
+
+    const youPct = Math.round(clampPct(calculateCategoryPercent(yc)));
+    const partnerPct = pc ? Math.round(clampPct(calculateCategoryPercent(pc))) : 0;
+
+    const themItems = pc ? itemsOf(pc) : [];
+    const themByKey = new Map(
+      themItems.map((it) => [`${it.kind}:${normKey(it.label)}`, it])
+    );
+
+    const lagging = [];
+    let youPenalty = 0;
+    let partnerPenalty = 0;
+    for (const yi of itemsOf(yc)) {
+      const ti = themByKey.get(`${yi.kind}:${normKey(yi.label)}`);
+      if (!ti) continue;
+      const y = Math.round(yi.pct);
+      const t = Math.round(ti.pct);
+      if (y - t >= LAG_GAP) {
+        lagging.push({ label: yi.label, side: "you", youPct: y, partnerPct: t });
+        youPenalty += 1;
+      } else if (t - y >= LAG_GAP) {
+        lagging.push({ label: yi.label, side: "partner", youPct: y, partnerPct: t });
+        partnerPenalty += 1;
+      }
+    }
+
+    return {
+      name: yc.name,
+      youPct,
+      partnerPct,
+      gap: youPct - partnerPct,
+      youPenalty,
+      partnerPenalty,
+      lagging,
+    };
+  });
+}
+
 function metricsOf(user, logs, elapsedCount) {
   const seen = new Set((logs || []).map((l) => utcKey(l.date)));
   const missedDays = Math.max(0, elapsedCount - seen.size);
@@ -111,6 +206,7 @@ async function buildStatus(me) {
   const base = {
     today,
     tiers: PENALTY_TIERS,
+    lagGap: LAG_GAP,
     incoming: ch.incoming ? publicInvite(ch.incoming, "incoming") : null,
     outgoing: ch.outgoing ? publicInvite(ch.outgoing, "outgoing") : null,
     active: null,
@@ -165,8 +261,12 @@ async function buildStatus(me) {
   const you = metricsOf(me, youLogs, elapsedCount);
   const them = metricsOf(partner, partnerLogs, elapsedCount);
   const gap = you.percent - them.percent;
-  you.lagPoints = gap < 0 ? Math.ceil(-gap / LAG_STEP) : 0;
-  them.lagPoints = gap > 0 ? Math.ceil(gap / LAG_STEP) : 0;
+
+  // Penalty per category: a slot fills when any task/result inside that
+  // category lags the partner's same item by at least LAG_GAP points.
+  const categories = compareCategories(me.categories, partner.categories);
+  you.lagPoints = categories.reduce((sum, c) => sum + c.youPenalty, 0);
+  them.lagPoints = categories.reduce((sum, c) => sum + c.partnerPenalty, 0);
   you.penaltyPoints = you.missedDays + you.lagPoints;
   them.penaltyPoints = them.missedDays + them.lagPoints;
 
@@ -183,6 +283,7 @@ async function buildStatus(me) {
       you,
       partner: them,
       gap,
+      categories,
     },
   };
 }
@@ -282,19 +383,53 @@ router.get("/", async (req, res, next) => {
   }
 });
 
-/** Invite a partner by email or by account name. */
+/**
+ * Members you can invite, for the partner picker. Display names and ids only —
+ * emails never leave the server, and the signed-in member is excluded.
+ */
+router.get("/users", async (req, res, next) => {
+  try {
+    const q = cleanText(req.query?.q, 60).toLowerCase();
+    const users = await prisma.user.findMany({
+      select: { id: true, name: true, email: true },
+      orderBy: { createdAt: "asc" },
+      take: 500,
+    });
+    const entries = users
+      .filter((u) => u.id !== req.user.id)
+      .filter((u) => {
+        if (!q) return true;
+        const shown = displayName(u.name, u.email).toLowerCase();
+        const raw = String(u.name || "").toLowerCase();
+        const local = String(u.email || "").split("@")[0].toLowerCase();
+        return shown.includes(q) || raw.includes(q) || local.includes(q);
+      })
+      .map((u) => ({ id: u.id, name: displayName(u.name, u.email) }))
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .slice(0, 20);
+    return res.json({ users: entries });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Invite a partner by picked member id, email or account name. */
 router.post("/invite", async (req, res, next) => {
   try {
+    const partnerId = cleanText(req.body?.partnerId, 64);
     const email = cleanText(req.body?.email, 100).toLowerCase();
     const name = cleanText(req.body?.name, 100);
     const days = cleanDays(req.body?.days);
-    assert(email || name, 400, "Enter an email or a name");
+    assert(partnerId || email || name, 400, "Pick a member or enter an email or name");
 
     const me = await prisma.user.findUnique({ where: { id: req.user.id } });
     if (!me) throw createHttpError(404, "User not found");
 
     let target = null;
-    if (email) {
+    if (partnerId) {
+      target = await prisma.user.findUnique({ where: { id: partnerId } });
+      if (!target) throw createHttpError(404, "That member no longer exists");
+    } else if (email) {
       assert(isEmail(email), 400, "Invalid email address");
       target = await prisma.user.findUnique({ where: { email } });
     } else {

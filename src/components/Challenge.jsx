@@ -3,11 +3,20 @@ import useDialogBehavior from "../lib/useDialogBehavior";
 import { api, getAccessToken } from "../lib/api";
 import { useGoalsStore } from "../store/useGoalsStore";
 import { IconFlame } from "./Icons";
+import ChallengeCategories from "./ChallengeCategories";
 
-// 30-day head-to-head between two members. The server compares percentages,
-// streaks and penalty points only — neither side ever receives the other's
-// task list. A member invites by email or name; accepting copies the inviter's
+// Head-to-head between two members. The server compares percentages, streaks
+// and penalty points only — neither side ever receives the other's full task
+// list (only a lagging task label is shown when it sits far behind). A member
+// picks a site member and a duration (1-90 days); accepting copies the inviter's
 // setup into the invitee's account so both start from the same tasks at 0%.
+
+const DAY_PRESETS = [7, 14, 30, 60, 90];
+const clampDays = (value) => {
+  const n = Math.round(Number(value));
+  if (!Number.isFinite(n)) return 30;
+  return Math.max(1, Math.min(90, n));
+};
 
 const fmtDate = (key) => {
   if (!key) return "";
@@ -96,7 +105,7 @@ function SideCard({ label, m, highlight }) {
   );
 }
 
-function PenaltyList({ tiers, you, partner }) {
+function PenaltyList({ tiers, you, partner, lagGap = 25 }) {
   return (
     <div className="flex flex-col gap-2">
       <div>
@@ -104,7 +113,7 @@ function PenaltyList({ tiers, you, partner }) {
           Penalties
         </h3>
         <p className="text-[11px] mt-0.5" style={{ color: "var(--color-text-tertiary)" }}>
-          1 pt per missed day + 1 pt per 5% behind your partner. Every tier reached is owed.
+          1 pt per missed day + 1 pt per lagging task (≥{lagGap}% behind in a category). Every tier reached is owed.
         </p>
       </div>
       <ul className="flex flex-col gap-1">
@@ -165,7 +174,12 @@ export default function Challenge({ onClose }) {
   const [notice, setNotice] = useState(null);
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState("");
+  const [daysInput, setDaysInput] = useState("30");
+  const [partner, setPartner] = useState(null);
+  const [members, setMembers] = useState({ loading: false, list: [], error: null });
   const [confirmLeave, setConfirmLeave] = useState(false);
+
+  const days = clampDays(daysInput);
 
   const refresh = useCallback(async () => {
     try {
@@ -184,6 +198,30 @@ export default function Challenge({ onClose }) {
     const timer = setInterval(refresh, 15000);
     return () => clearInterval(timer);
   }, [signedIn, refresh]);
+
+  const active = state.data?.active || null;
+  const formOpen = signedIn && !!state.data && !active && !state.data?.outgoing && !state.data?.incoming;
+
+  // Debounced search over site members for the partner picker.
+  useEffect(() => {
+    if (!formOpen || partner) return undefined;
+    let alive = true;
+    setMembers((m) => ({ ...m, loading: true, error: null }));
+    const timer = setTimeout(async () => {
+      try {
+        const res = await api.challengeUsers(query.trim());
+        if (!alive) return;
+        setMembers({ loading: false, list: Array.isArray(res?.users) ? res.users : [], error: null });
+      } catch (err) {
+        if (!alive) return;
+        setMembers({ loading: false, list: [], error: err?.message || "Could not load members." });
+      }
+    }, 250);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [formOpen, partner, query]);
 
   const act = async (fn, okText) => {
     setBusy(true);
@@ -206,11 +244,26 @@ export default function Challenge({ onClose }) {
 
   const sendInvite = async (e) => {
     e?.preventDefault?.();
-    const q = query.trim();
-    if (!q || busy) return;
-    const body = q.includes("@") ? { email: q } : { name: q };
-    const data = await act(() => api.inviteChallenge(body), "Invite sent. Waiting for them to accept.");
-    if (data) setQuery("");
+    if (busy) return;
+    let body = null;
+    if (partner) {
+      body = { partnerId: partner.id, days };
+    } else {
+      const q = query.trim();
+      if (q) body = q.includes("@") ? { email: q, days } : { name: q, days };
+    }
+    if (!body) {
+      setActionError("Pick a member or enter an email or name");
+      return;
+    }
+    const data = await act(
+      () => api.inviteChallenge(body),
+      `Invite sent for ${days} day${days === 1 ? "" : "s"}. Waiting for them to accept.`
+    );
+    if (data) {
+      setQuery("");
+      setPartner(null);
+    }
   };
 
   const respond = async (accept) => {
@@ -240,10 +293,10 @@ export default function Challenge({ onClose }) {
   };
 
   const data = state.data;
-  const active = data?.active || null;
   const you = active?.you || null;
-  const partner = active?.partner || null;
+  const partnerSide = active?.partner || null;
   const tiers = data?.tiers || [];
+  const lagGap = data?.lagGap ?? 25;
 
   const subtitle = state.loading
     ? "Loading..."
@@ -253,7 +306,7 @@ export default function Challenge({ onClose }) {
         : active.status === "finished"
           ? `Finished - ${fmtDate(active.startDate)} to ${fmtDate(active.endDate)}`
           : `Day ${active.day} of ${active.days} - ${active.daysLeft} day${active.daysLeft === 1 ? "" : "s"} left`
-      : "30-day head-to-head - miya b miya";
+      : "Head-to-head miya b miya - pick a friend and a duration";
 
   const leadText = !active
     ? ""
@@ -261,7 +314,7 @@ export default function Challenge({ onClose }) {
       ? "Dead even - miya b miya."
       : active.gap > 0
         ? `You lead by ${active.gap}%.`
-        : `${partner.name} leads by ${Math.abs(active.gap)}%.`;
+        : `${partnerSide.name} leads by ${Math.abs(active.gap)}%.`;
 
   return (
     <div
@@ -284,7 +337,9 @@ export default function Challenge({ onClose }) {
             <h2 id="challenge-title" className="text-base font-bold" style={{ color: "var(--color-heading)" }}>
               {!active && !data?.incoming && !data?.outgoing
                 ? "Start a challenge with a friend"
-                : "30-Day Challenge"}
+                : active
+                  ? `${active.days}-Day Challenge`
+                  : "Challenge"}
             </h2>
             <p className="text-xs mt-0.5" style={{ color: "var(--color-text-tertiary)" }}>
               {signedIn ? subtitle : "Sign in to start a challenge"}
@@ -408,43 +463,160 @@ export default function Challenge({ onClose }) {
             )}
 
             {!active && !data?.outgoing && !data?.incoming && (
-              <form onSubmit={sendInvite} className="flex flex-col gap-2">
-                <label
-                  className="text-xs font-semibold"
-                  style={{ color: "var(--color-text-secondary)" }}
-                  htmlFor="challenge-invite"
-                >
-                  Invite a friend
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    id="challenge-invite"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Email or name (e.g. gosu@gmail.com)"
-                    autoComplete="off"
-                    className="flex-1 min-w-0 rounded-lg px-3 py-2 text-sm outline-none"
-                    style={{
-                      background: "var(--color-sunken)",
-                      border: "1px solid var(--color-border-subtle)",
-                      color: "var(--color-text-primary)",
-                    }}
-                  />
-                  <button
-                    type="submit"
-                    disabled={busy || !query.trim()}
-                    className="nav-btn nav-btn-primary px-3"
-                    style={{
-                      background: "var(--color-accent)",
-                      color: "#101010",
-                      opacity: busy || !query.trim() ? 0.55 : 1,
-                    }}
-                  >
-                    Invite
-                  </button>
+              <form onSubmit={sendInvite} className="flex flex-col gap-3">
+                <div className="flex flex-col gap-2">
+                  <span className="text-xs font-semibold" style={{ color: "var(--color-text-secondary)" }}>
+                    Pick your partner
+                  </span>
+                  {partner ? (
+                    <div
+                      className="flex items-center justify-between gap-2 rounded-lg px-3 py-2"
+                      style={{ background: "var(--color-accent-muted)", border: "1px solid var(--color-accent)" }}
+                    >
+                      <span className="text-sm font-semibold truncate" style={{ color: "var(--color-heading)" }}>
+                        {partner.name}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPartner(null);
+                          setQuery("");
+                        }}
+                        className="nav-btn nav-btn-deck shrink-0"
+                        style={ghostBtn}
+                      >
+                        Change
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <input
+                        id="challenge-invite"
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                        placeholder="Search site members by name"
+                        autoComplete="off"
+                        className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+                        style={{
+                          background: "var(--color-sunken)",
+                          border: "1px solid var(--color-border-subtle)",
+                          color: "var(--color-text-primary)",
+                        }}
+                      />
+                      <div
+                        className="rounded-lg overflow-y-auto"
+                        style={{
+                          maxHeight: 168,
+                          background: "var(--color-sunken)",
+                          border: "1px solid var(--color-border-subtle)",
+                        }}
+                      >
+                        {members.loading && members.list.length === 0 ? (
+                          <p className="px-3 py-2 text-xs" style={{ color: "var(--color-text-tertiary)" }}>
+                            Loading members...
+                          </p>
+                        ) : members.error ? (
+                          <p className="px-3 py-2 text-xs" style={{ color: "var(--color-gold, #E8B44B)" }}>
+                            {members.error}
+                          </p>
+                        ) : members.list.length === 0 ? (
+                          <p className="px-3 py-2 text-xs" style={{ color: "var(--color-text-tertiary)" }}>
+                            {query.trim() ? "No site member matches that name." : "No other members yet."} You can still
+                            invite by email or name below.
+                          </p>
+                        ) : (
+                          <ul className="flex flex-col">
+                            {members.list.map((u) => (
+                              <li key={u.id}>
+                                <button
+                                  type="button"
+                                  onClick={() => setPartner({ id: u.id, name: u.name })}
+                                  className="w-full text-left px-3 py-2 text-sm cursor-pointer hover:opacity-80"
+                                  style={{
+                                    color: "var(--color-text-primary)",
+                                    borderBottom: "1px solid var(--color-border-subtle)",
+                                  }}
+                                >
+                                  {u.name}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                      <p className="text-[11px]" style={{ color: "var(--color-text-tertiary)" }}>
+                        Not listed? Type their full email or account name and press Invite.
+                      </p>
+                    </>
+                  )}
                 </div>
+
+                <div className="flex flex-col gap-2">
+                  <label
+                    className="text-xs font-semibold"
+                    style={{ color: "var(--color-text-secondary)" }}
+                    htmlFor="challenge-days"
+                  >
+                    Duration (days)
+                  </label>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {DAY_PRESETS.map((p) => {
+                      const on = days === p && String(daysInput).trim() !== "";
+                      return (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => setDaysInput(String(p))}
+                          className="px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer"
+                          style={{
+                            background: on ? "var(--color-accent)" : "var(--color-sunken)",
+                            color: on ? "#101010" : "var(--color-text-secondary)",
+                            border: on ? "1px solid var(--color-accent)" : "1px solid var(--color-border-subtle)",
+                          }}
+                        >
+                          {p}d
+                        </button>
+                      );
+                    })}
+                    <input
+                      id="challenge-days"
+                      type="number"
+                      min={1}
+                      max={90}
+                      step={1}
+                      value={daysInput}
+                      onChange={(e) => setDaysInput(e.target.value.replace(/[^\d]/g, "").slice(0, 3))}
+                      onBlur={() => setDaysInput(String(clampDays(daysInput)))}
+                      aria-label="Custom duration in days"
+                      className="w-16 rounded-lg px-2 py-1 text-xs text-center outline-none tabular-nums"
+                      style={{
+                        background: "var(--color-sunken)",
+                        border: "1px solid var(--color-border-subtle)",
+                        color: "var(--color-text-primary)",
+                      }}
+                    />
+                    <span className="text-[11px]" style={{ color: "var(--color-text-tertiary)" }}>
+                      1-90 days
+                    </span>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={busy || (!partner && !query.trim())}
+                  className="nav-btn nav-btn-primary py-2"
+                  style={{
+                    background: "var(--color-accent)",
+                    color: "#101010",
+                    opacity: busy || (!partner && !query.trim()) ? 0.55 : 1,
+                  }}
+                >
+                  {partner ? `Invite ${partner.name} - ${days} day${days === 1 ? "" : "s"}` : "Invite"}
+                </button>
                 <p className="text-[11px]" style={{ color: "var(--color-text-tertiary)" }}>
-                  When they accept they get the exact same tasks as you, starting at 0%.
+                  Starts tomorrow (day 1 is the day after you send the invite). When they accept they get your exact same
+                  tasks, starting at 0%. Each category gets a penalty slot that fills when one of your tasks lags behind
+                  your partner.
                 </p>
               </form>
             )}
@@ -465,20 +637,26 @@ export default function Challenge({ onClose }) {
                       ? "Finished in a tie - miya b miya."
                       : active.gap > 0
                         ? `Finished - you won by ${active.gap}%.`
-                        : `Finished - ${partner.name} won by ${Math.abs(active.gap)}%.`}
+                        : `Finished - ${partnerSide.name} won by ${Math.abs(active.gap)}%.`}
                   </p>
                 )}
 
                 <div className="grid grid-cols-2 gap-2">
                   <SideCard label="You" m={you} highlight />
-                  <SideCard label={partner.name} m={partner} highlight={false} />
+                  <SideCard label={partnerSide.name} m={partnerSide} highlight={false} />
                 </div>
 
                 <p className="text-xs text-center font-semibold" style={{ color: "var(--color-text-secondary)" }}>
                   {leadText}
                 </p>
 
-                <PenaltyList tiers={tiers} you={you} partner={partner} />
+                <ChallengeCategories
+                  categories={active.categories}
+                  partnerName={partnerSide.name}
+                  lagGap={lagGap}
+                />
+
+                <PenaltyList tiers={tiers} you={you} partner={partnerSide} lagGap={lagGap} />
 
                 <div className="flex items-center justify-between gap-2 pt-1">
                   <span className="text-[11px]" style={{ color: "var(--color-text-tertiary)" }}>
@@ -499,7 +677,7 @@ export default function Challenge({ onClose }) {
 
             {!active && tiers.length > 0 && (
               <>
-                <PenaltyList tiers={tiers} you={null} partner={null} />
+                <PenaltyList tiers={tiers} you={null} partner={null} lagGap={lagGap} />
                 <p className="text-[11px]" style={{ color: "var(--color-text-tertiary)" }}>
                   Only percentages, streaks and penalty points are compared - never task lists.
                 </p>

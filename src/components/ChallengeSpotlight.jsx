@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { useGoalsStore } from "../store/useGoalsStore";
 import { IconFlame } from "./Icons";
+import ChallengeCategories from "./ChallengeCategories";
 
-// Dashboard card for the 30-day challenge. When there is no challenge yet it is
-// the visible "Start a challenge with a friend" call to action; when a challenge
-// is active it shows the live head-to-head strip (percent, day, penalty points).
-// It only ever reads the aggregate comparison — never the partner's tasks.
+// Dashboard card for the challenge. When there is no challenge yet it is the
+// visible "Start a challenge with a friend" call to action; when a challenge is
+// active it shows the live head-to-head strip (percent, day, penalty points)
+// plus the per-category race and its penalty slots. It only ever reads the
+// aggregate comparison — never the partner's full task list.
 
 const fmtDate = (key) => {
   if (!key) return "";
@@ -77,7 +79,7 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
   const shell = (children) => (
     <section
       className="card card-lift p-5"
-      aria-label="30-day challenge"
+      aria-label="Challenge"
       style={{
         background: "linear-gradient(135deg, var(--color-accent-muted), var(--color-surface) 70%)",
         border: "1px solid var(--color-accent)",
@@ -106,9 +108,9 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
             <TrophyIcon />
           </span>
           <div className="min-w-0">
-            {heading("Challenge a friend — 30 days, miya b miya")}
+            {heading("Challenge a friend — miya b miya")}
             <p className="text-xs mt-0.5" style={{ color: "var(--color-text-secondary)" }}>
-              Sign in to start a head-to-head: same tasks, live % comparison, penalties for whoever lags.
+              Sign in to start a head-to-head: same tasks, live % comparison, and a penalty slot per category for whoever lags.
             </p>
           </div>
         </div>
@@ -147,7 +149,7 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
               <TrophyIcon size={18} />
             </span>
             <h2 className="text-sm font-extrabold tracking-tight" style={{ color: "var(--color-heading)" }}>
-              30-day challenge · You vs {partner.name}
+              {active.days}-day challenge · You vs {partner.name}
             </h2>
             <span
               className="inline-flex items-center gap-1 text-[11px] font-semibold tabular-nums"
@@ -212,6 +214,12 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
             </span>
           </span>
         </div>
+
+        <ChallengeCategories
+          categories={active.categories}
+          partnerName={partner.name}
+          lagGap={data?.lagGap ?? 25}
+        />
       </div>
     );
   }
@@ -227,7 +235,7 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
             <TrophyIcon />
           </span>
           <div className="min-w-0">
-            {heading(`${incoming.name} invited you to a 30-day challenge`)}
+            {heading(`${incoming.name} invited you to a ${incoming.days}-day challenge`)}
             <p className="text-xs mt-0.5" style={{ color: "var(--color-text-secondary)" }}>
               {fmtDate(incoming.startDate)} → {fmtDate(incoming.endDate)} · accepting copies the exact same tasks into your account at 0%.
             </p>
@@ -286,7 +294,7 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
         <div className="min-w-0">
           {heading("Start a challenge with a friend")}
           <p className="text-xs mt-0.5" style={{ color: "var(--color-text-secondary)" }}>
-            30 days, head-to-head miya b miya. Invite by email — they accept, get the exact same tasks at 0%, and penalties hit whoever lags.
+            Pick a partner and a duration (1–90 days), head-to-head miya b miya. They accept, get the exact same tasks at 0%, and a penalty slot fills in any category where a task lags behind.
           </p>
         </div>
       </div>

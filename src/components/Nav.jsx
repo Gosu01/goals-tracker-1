@@ -95,7 +95,7 @@ export default function Nav({ view = "dashboard", onSetView, onOpenLeaderboard, 
               type="button"
               onClick={() => onOpenChallenge?.()}
               className="nav-btn nav-btn-deck nav-btn-wide"
-              title="30-day challenge - head-to-head with a partner"
+              title="Challenge - head-to-head with a partner"
               aria-haspopup="dialog"
               style={pill(false)}
             >

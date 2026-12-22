@@ -232,8 +232,10 @@ export const api = {
   snapshot: (month) => request("GET", `/snapshots/${month}`),
   saveSnapshot: (month, data) => request("PUT", `/snapshots/${month}`, { data }),
 
-  // 30-day head-to-head challenge (state lives in User.settings.challenge)
+  // Head-to-head challenge (state lives in User.settings.challenge)
   challenge: () => request("GET", "/challenges"),
+  challengeUsers: (q) =>
+    request("GET", `/challenges/users${q ? `?q=${encodeURIComponent(q)}` : ""}`),
   inviteChallenge: (body) => request("POST", "/challenges/invite", body),
   respondChallenge: (accept) => request("POST", "/challenges/respond", { accept: !!accept }),
   cancelChallengeInvite: () => request("POST", "/challenges/cancel"),
