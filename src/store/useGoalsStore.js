@@ -11,6 +11,7 @@ import {
   migrateLegacyBlob,
   scopeKey,
   identityStorage,
+  debouncedIdentityStorage,
   setStoredRefreshToken,
   getStoredRefreshToken,
   clearStoredRefreshToken,
@@ -24,6 +25,64 @@ const PROFILES_KEY = "paceline-profiles";
 // Debounce handle for pushing the streak to the account. Module-level so a
 // render never stores a timer in state.
 let activitySyncTimer = null;
+
+function scheduleActivitySync() {
+  if (activitySyncTimer) clearTimeout(activitySyncTimer);
+  activitySyncTimer = setTimeout(() => {
+    activitySyncTimer = null;
+    useGoalsStore.getState().flushActivity();
+  }, 3000);
+}
+
+// Server snapshot writes are coalesced: a burst of clicks used to fire one PUT
+// per click. Latest data per month wins; one request in flight at a time.
+const SNAPSHOT_DEBOUNCE_MS = 2500;
+let snapshotTimer = null;
+let snapshotInFlight = false;
+const pendingSnapshots = new Map(); // month -> data
+
+function queueSnapshotSave(month, data) {
+  pendingSnapshots.set(month, data);
+  if (snapshotTimer) clearTimeout(snapshotTimer);
+  snapshotTimer = setTimeout(() => {
+    snapshotTimer = null;
+    drainSnapshotSaves();
+  }, SNAPSHOT_DEBOUNCE_MS);
+}
+
+async function drainSnapshotSaves() {
+  if (snapshotInFlight) return;
+  snapshotInFlight = true;
+  try {
+    while (pendingSnapshots.size > 0) {
+      const [month, data] = pendingSnapshots.entries().next().value;
+      pendingSnapshots.delete(month);
+      try {
+        await api.saveSnapshot(month, data);
+      } catch {
+        /* non-fatal: local snapshot is kept; next edit retries */
+      }
+    }
+  } finally {
+    snapshotInFlight = false;
+  }
+}
+
+function cancelSnapshotSaves() {
+  if (snapshotTimer) {
+    clearTimeout(snapshotTimer);
+    snapshotTimer = null;
+  }
+  pendingSnapshots.clear();
+}
+
+function flushPendingSnapshotSave() {
+  if (snapshotTimer) {
+    clearTimeout(snapshotTimer);
+    snapshotTimer = null;
+  }
+  if (pendingSnapshots.size > 0) drainSnapshotSaves();
+}
 
 // The product was renamed. Move whatever is still sitting under the old
 // storage keys onto the new ones before anything reads them, so nobody loses
@@ -462,7 +521,7 @@ export const useGoalsStore = create(
           },
         }));
         if (!get().isGuest) {
-          api.saveSnapshot(key, deepClone(data)).catch(() => {});
+          queueSnapshotSave(key, data);
         }
       },
 
@@ -731,15 +790,18 @@ export const useGoalsStore = create(
       // Pull this account's data down from the server and make it the live
       // state. The server is the source of truth once a session is server-backed;
       // the local profile slot is only a cache for offline/guest use.
-      adoptServerSession: async (accessToken, user) => {
+      adoptServerSession: async (accessToken, user, initialDashboard = null) => {
         setAccessToken(accessToken);
+        // A queued snapshot from the previous identity must not be sent under
+        // this account's token.
+        cancelSnapshotSaves();
         // Switch the persist namespace BEFORE any state is written, otherwise
         // the first set() after login lands in whichever blob was loaded at boot
         // and the next reload rehydrates the previous account's data.
         setIdentityScope(user.email);
 
         const [dashboard, progress] = await Promise.all([
-          api.dashboard(),
+          initialDashboard ? Promise.resolve(initialDashboard) : api.dashboard(),
           api.progress({}).catch(() => ({ logs: [] })),
         ]);
         // The server is the source of truth for history. Reusing whatever was
@@ -799,7 +861,8 @@ export const useGoalsStore = create(
           pendingMutations: [],
           lastSyncedAt: new Date().toISOString(),
         });
-        get().persistLocalProfile();
+        // The bottom subscriber already mirrors categories into the local
+        // profile slot, so no explicit persistLocalProfile() here.
         const d = calculateDashboardState(get().categories, new Date(), get().monthOffset);
         set({ dashboard: d, bootstrapped: true });
         // A guest bootstrap has already stamped lastMonthKey with the current
@@ -823,8 +886,8 @@ export const useGoalsStore = create(
           throw new Error("Password must be at least 4 characters");
         }
         try {
-          const { accessToken, user, refreshToken } = await api.register({ email, password, name });
-          await get().adoptServerSession(accessToken, user);
+          const { accessToken, user, refreshToken, dashboard } = await api.register({ email, password, name });
+          await get().adoptServerSession(accessToken, user, dashboard);
           saveRefreshToken(refreshToken);
           // A brand-new account starts onboarding at step one, and it resumes
           // from wherever it was left if the tab is closed midway.
@@ -870,8 +933,8 @@ export const useGoalsStore = create(
           throw new Error("Enter your email and password");
         }
         try {
-          const { accessToken, user, refreshToken } = await api.login({ email, password });
-          await get().adoptServerSession(accessToken, user);
+          const { accessToken, user, refreshToken, dashboard } = await api.login({ email, password });
+          await get().adoptServerSession(accessToken, user, dashboard);
           saveRefreshToken(refreshToken);
           return;
         } catch (err) {
@@ -925,8 +988,8 @@ export const useGoalsStore = create(
       // bounce the user back to the auth screen.
       resumeServerSession: async () => {
         try {
-          const { accessToken, user, refreshToken } = await api.refresh(readRefreshToken());
-          await get().adoptServerSession(accessToken, user);
+          const { accessToken, user, refreshToken, dashboard } = await api.refresh(readRefreshToken());
+          await get().adoptServerSession(accessToken, user, dashboard);
           saveRefreshToken(refreshToken);
           return true;
         } catch {
@@ -941,6 +1004,8 @@ export const useGoalsStore = create(
         // identity scope still points at this account; enterGuest then flips to
         // the guest namespace and clears the account-derived state.
         get().persistLocalProfile();
+        // Push any debounced snapshot while the token is still valid.
+        flushPendingSnapshotSave();
         clearRefreshToken();
         setAccessToken(null);
         get().enterGuest({ sessionStarted: false });
@@ -958,16 +1023,23 @@ export const useGoalsStore = create(
         if (getAccessToken()) return true;
         set({ sessionRestoring: true });
         try {
-          const { accessToken, user, refreshToken } = await api.refresh(readRefreshToken());
+          const {
+            accessToken,
+            user,
+            refreshToken,
+            dashboard: refreshedDashboard,
+          } = await api.refresh(readRefreshToken());
           setAccessToken(accessToken);
           saveRefreshToken(refreshToken);
+          cancelSnapshotSaves();
           // Drain edits queued while the session was gone BEFORE pulling the
           // dashboard. When the fetch ran first it painted the server's
           // pre-queue numbers over the locally-correct ones, so a refresh
           // showed the right values for the ~2s the request took and then
           // appeared to undo them. Awaiting the push means the fetched
           // dashboard already reflects every queued edit.
-          if (get().pendingMutations.length > 0) {
+          const hadQueue = get().pendingMutations.length > 0;
+          if (hadQueue) {
             // Never let a stalled server hold the dashboard hostage: give the
             // queue a few seconds, then load anyway. Anything still queued
             // keeps retrying in the background.
@@ -976,8 +1048,10 @@ export const useGoalsStore = create(
               new Promise((resolve) => setTimeout(resolve, 5000)),
             ]);
           }
+          // /auth/refresh already returns the dashboard built from the token's
+          // user+categories; only refetch it when the queue may have changed it.
           const [dashboard, progress] = await Promise.all([
-            api.dashboard(),
+            hadQueue || !refreshedDashboard ? api.dashboard() : Promise.resolve(refreshedDashboard),
             api.progress({}).catch(() => ({ logs: [] })),
           ]);
           const logs = (progress?.logs || []).map((l) => ({
@@ -1062,24 +1136,67 @@ export const useGoalsStore = create(
 
       // ── Generic persist+sync after a local mutation ──
       commit: (nextCategories, { op, args, silent } = {}) => {
-        const act = () => {
-          set({ categories: nextCategories });
-          // Anything that changes the goals is a day the user moved something,
-          // which is what keeps the streak alive. Loads pass `silent`.
-          if (!silent) get().markActivity();
-          if (op) get().enqueue({ op, args });
-          get().persistLocalProfile();
-          const dashboard = calculateDashboardState(nextCategories, new Date(), get().monthOffset);
-          set({
-            dashboard,
-            bootstrapped: true,
-            lastSyncedAt: new Date().toISOString(),
-          });
-          get().captureSnapshot();
-          get().recordDailyLog(nextCategories, dashboard);
-        };
         get().pushUndo();
-        act();
+        const s = get();
+        const now = new Date();
+        const dashboard = calculateDashboardState(nextCategories, now, s.monthOffset);
+        const y = now.getFullYear();
+        const m = now.getMonth() + 1;
+        const d = now.getDate();
+        const resultsScore = Math.round(aggregateResultsPct(nextCategories) * 10) / 10;
+        const qualityScore = dashboard?.stats?.qualityPercent ?? 0;
+        const daysInMonth = dashboard?.meta?.daysInMonth ?? 30;
+        const expectedScore = Math.round(((d / daysInMonth) * 100) * 10) / 10;
+        const progressLogs = [
+          ...(s.progressLogs || []).filter((l) => !(l.year === y && l.month === m && l.dayOfMonth === d)),
+          { year: y, month: m, dayOfMonth: d, qualityScore, expectedScore, resultsScore },
+        ];
+
+        // One set() for the whole click: categories, dashboard, daily log,
+        // streak, queued op and month snapshot land together, so React and the
+        // persist subscriber see one update instead of six.
+        const patch = {
+          categories: nextCategories,
+          dashboard,
+          bootstrapped: true,
+          lastSyncedAt: now.toISOString(),
+          progressLogs,
+        };
+
+        // Anything that changes the goals is a day the user moved something,
+        // which is what keeps the streak alive. Loads pass `silent`.
+        if (!silent) {
+          const key = dayKey(now);
+          const prev = s.activityDays || {};
+          if (!prev[key]) {
+            patch.activityDays = { ...prev, [key]: true };
+            if (!s.isGuest && s.user) scheduleActivitySync();
+          }
+        }
+
+        if (op) {
+          patch.pendingMutations = [
+            ...s.pendingMutations,
+            { id: uid(), timestamp: Date.now(), op, args },
+          ];
+        }
+
+        if (!s.viewingHistory) {
+          const key = monthKeyOf(now);
+          if (key) {
+            const data = deepClone(nextCategories);
+            patch.monthlySnapshots = { ...s.monthlySnapshots, [key]: data };
+            if (!s.isGuest) queueSnapshotSave(key, data);
+          }
+        }
+
+        set(patch);
+
+        // Only flush when there is actually a token: an offline-but-signed-in
+        // session would otherwise hit 401 and scream "Session expired" while
+        // the server is merely unreachable. The queue stays put and flushes on
+        // reconnect.
+        if (op && !get().isGuest && getAccessToken()) get().flush();
         return nextCategories;
       },
 
@@ -1278,11 +1395,7 @@ export const useGoalsStore = create(
         if (prev[key]) return;
         set({ activityDays: { ...prev, [key]: true } });
         if (get().isGuest || !get().user) return;
-        if (activitySyncTimer) clearTimeout(activitySyncTimer);
-        activitySyncTimer = setTimeout(() => {
-          activitySyncTimer = null;
-          get().flushActivity();
-        }, 3000);
+        scheduleActivitySync();
       },
 
       flushActivity: () => {
@@ -1337,6 +1450,7 @@ export const useGoalsStore = create(
         }
         // Back to the guest namespace so later writes cannot land in the blob
         // that belonged to the deleted account.
+        cancelSnapshotSaves();
         setIdentityScope(null);
         setAccessToken(null);
         clearRefreshToken();
@@ -2070,7 +2184,7 @@ export const useGoalsStore = create(
         // Namespaced per identity. Without this every account on the device
         // shared one blob, which is how a brand new user could see the previous
         // user's chart, snapshots and daily history.
-        storage: createJSONStorage(() => identityStorage),
+        storage: createJSONStorage(() => debouncedIdentityStorage),
         name: GUEST_KEY,
         partialize: (s) => {
           // Write the blob into the namespace the state actually belongs to.

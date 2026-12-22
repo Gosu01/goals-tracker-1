@@ -19,6 +19,30 @@ async function loadDashboardForDate(userId, date, monthOffset = 0) {
   return calculateDashboardState(categories, date, monthOffset);
 }
 
+/**
+ * Load a user's dashboard in ONE query (user + monthOffset + categories with
+ * actions/results/rewards). Every DB round-trip costs ~0.7s from the function
+ * region, so GET /dashboard and the auth responses use this instead of
+ * separate user + category queries.
+ */
+export async function loadDashboardForUser(userId, date = new Date()) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      monthOffset: true,
+      categories: {
+        orderBy: { sortOrder: "asc" },
+        include: {
+          actions: { orderBy: { sortOrder: "asc" } },
+          results: { orderBy: { sortOrder: "asc" } },
+          rewards: true,
+        },
+      },
+    },
+  });
+  return calculateDashboardState(user?.categories || [], date, user?.monthOffset || 0);
+}
+
 /** Recompute + upsert today's ProgressLog. Returns dashboard + log. */
 export async function recomputeAndLog(userId, monthOffset = 0, date = new Date(), { persist = true } = {}) {
   const dashboard = await loadDashboardForDate(userId, date, monthOffset);
@@ -63,9 +87,7 @@ router.use(requireAuth);
 router.get("/", async (req, res, next) => {
   try {
     const date = req.query.date ? new Date(req.query.date) : new Date();
-    const user = await prisma.user.findUnique({ where: { id: req.user.id }, select: { monthOffset: true } });
-    const monthOffset = user?.monthOffset || 0;
-    const dashboard = await loadDashboardForDate(req.user.id, date, monthOffset);
+    const dashboard = await loadDashboardForUser(req.user.id, date);
     return res.json(dashboard);
   } catch (err) {
     next(err);

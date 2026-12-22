@@ -38,19 +38,37 @@ export async function issueRefreshToken(userId) {
 }
 
 export async function rotateRefreshToken(oldToken) {
-  // Find and delete the old token atomically-ish
+  // One query for the old token + the user + their categories (with actions,
+  // results, rewards). The refresh response needs the dashboard, and a second
+  // round-trip to the DB costs ~0.7s from the function region.
   const found = await prisma.refreshToken.findUnique({
     where: { token: oldToken },
-    include: { user: true },
+    include: {
+      user: {
+        include: {
+          categories: {
+            orderBy: { sortOrder: "asc" },
+            include: {
+              actions: { orderBy: { sortOrder: "asc" } },
+              results: { orderBy: { sortOrder: "asc" } },
+              rewards: true,
+            },
+          },
+        },
+      },
+    },
   });
   if (!found) return null;
   if (found.expiresAt < new Date()) {
     await prisma.refreshToken.delete({ where: { id: found.id } });
     return null;
   }
-  await prisma.refreshToken.delete({ where: { id: found.id } });
-  const next = await issueRefreshToken(found.userId);
-  return { user: found.user, ...next };
+  // Delete the old token and mint the next one in parallel.
+  const [, next] = await Promise.all([
+    prisma.refreshToken.delete({ where: { id: found.id } }),
+    issueRefreshToken(found.userId),
+  ]);
+  return { user: found.user, categories: found.user.categories, ...next };
 }
 
 // The site is served from a different host than the API (github.io vs the

@@ -13,6 +13,7 @@ import {
 import { requireAuth } from "../middleware/auth.js";
 import { seedUserCategories } from "../seed/defaultCategories.js";
 import { calculateDashboardState } from "../lib/calc.js";
+import { loadDashboardForUser } from "./dashboard.js";
 import { isConfigured as mailConfigured, sendPasswordReset } from "../lib/mailer.js";
 import { BRAND } from "../lib/brand.js";
 import {
@@ -24,15 +25,6 @@ import {
 } from "../validation/validate.js";
 
 const router = Router();
-
-async function loadDashboard(userId) {
-  const categories = await prisma.category.findMany({
-    where: { userId },
-    orderBy: { sortOrder: "asc" },
-    include: { actions: { orderBy: { sortOrder: "asc" } }, results: { orderBy: { sortOrder: "asc" } }, rewards: true },
-  });
-  return calculateDashboardState(categories, new Date(), 0);
-}
 
 function serializeUser(user) {
   return {
@@ -97,10 +89,11 @@ router.post("/register", async (req, res, next) => {
     await seedUserCategories(prisma, user.id);
 
     const accessToken = signAccessToken(user);
-    const { token: refreshToken, expiresAt } = await issueRefreshToken(user.id);
+    const [{ token: refreshToken, expiresAt }, dashboard] = await Promise.all([
+      issueRefreshToken(user.id),
+      loadDashboardForUser(user.id),
+    ]);
     setRefreshCookie(res, refreshToken, expiresAt);
-
-    const dashboard = await loadDashboard(user.id);
 
     // The refresh token also travels in the body: when the app is served from a
     // different site than the API (GitHub Pages -> quick tunnel), the httpOnly
@@ -129,10 +122,11 @@ router.post("/login", async (req, res, next) => {
     if (!ok) throw createHttpError(401, "Invalid credentials");
 
     const accessToken = signAccessToken(user);
-    const { token: refreshToken, expiresAt } = await issueRefreshToken(user.id);
+    const [{ token: refreshToken, expiresAt }, dashboard] = await Promise.all([
+      issueRefreshToken(user.id),
+      loadDashboardForUser(user.id),
+    ]);
     setRefreshCookie(res, refreshToken, expiresAt);
-
-    const dashboard = await loadDashboard(user.id);
 
     return res.json({
       accessToken,
@@ -155,10 +149,12 @@ router.post("/refresh", async (req, res, next) => {
     const rotated = await rotateRefreshToken(oldToken);
     if (!rotated) throw createHttpError(401, "Invalid or expired refresh token");
 
-    const { user, token, expiresAt } = rotated;
+    const { user, token, expiresAt, categories } = rotated;
     setRefreshCookie(res, token, expiresAt);
     const accessToken = signAccessToken(user);
-    const dashboard = await loadDashboard(user.id);
+    // rotateRefreshToken already fetched the categories with the token, so the
+    // refresh response needs no extra dashboard query.
+    const dashboard = calculateDashboardState(categories || [], new Date(), user.monthOffset || 0);
 
     return res.json({
       accessToken,

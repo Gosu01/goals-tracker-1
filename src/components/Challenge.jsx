@@ -195,8 +195,18 @@ export default function Challenge({ onClose }) {
   useEffect(() => {
     if (!signedIn) return undefined;
     refresh();
-    const timer = setInterval(refresh, 15000);
-    return () => clearInterval(timer);
+    // Poll only while the tab is visible; refresh immediately on return.
+    const timer = setInterval(() => {
+      if (!document.hidden) refresh();
+    }, 15000);
+    const onVisibility = () => {
+      if (!document.hidden) refresh();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [signedIn, refresh]);
 
   const active = state.data?.active || null;

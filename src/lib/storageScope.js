@@ -17,7 +17,12 @@
   // Called by the auth lifecycle whenever the active user changes. Also
   // persists the choice, so a page reload rehydrates the right namespace.
   export function setIdentityScope(identity) {
-    currentIdentity = identity == null ? "guest" : String(identity);
+    const next = identity == null ? "guest" : String(identity);
+    if (next === currentIdentity) return;
+    // Land any debounced state write under the namespace it was made for
+    // before the scope flips (logout, account switch, delete).
+    flushPendingPersist();
+    currentIdentity = next;
     try {
       localStorage.setItem(IDENTITY_KEY, currentIdentity);
     } catch {
@@ -118,3 +123,77 @@ export const identityStorage = {
     }
   },
 };
+
+// zustand persist adapter for the state blob. A click fires several set() calls
+// in a row; coalescing the writes means one localStorage write per burst instead
+// of one per set. The scoped key is captured when setItem is called so a pending
+// write can never land in another identity's slot. Reads return the pending
+// value; the adapter is flushed on identity change and when the page hides.
+const PERSIST_DEBOUNCE_MS = 250;
+const pendingWrites = new Map(); // scoped key -> { value, timer }
+
+export function flushPendingPersist() {
+  for (const [key, entry] of pendingWrites) {
+    if (entry.timer) clearTimeout(entry.timer);
+    pendingWrites.delete(key);
+    try {
+      localStorage.setItem(key, entry.value);
+    } catch {
+      /* storage full / unavailable */
+    }
+  }
+}
+
+export const debouncedIdentityStorage = {
+  getItem(name) {
+    try {
+      const key = scopeKey(name);
+      const pending = pendingWrites.get(key);
+      if (pending) return pending.value;
+      return localStorage.getItem(key) ?? null;
+    } catch {
+      return null;
+    }
+  },
+  setItem(name, value) {
+    try {
+      const key = scopeKey(name);
+      const prev = pendingWrites.get(key);
+      if (prev?.timer) clearTimeout(prev.timer);
+      const timer = setTimeout(() => {
+        const entry = pendingWrites.get(key);
+        if (!entry) return;
+        pendingWrites.delete(key);
+        try {
+          localStorage.setItem(key, entry.value);
+        } catch {
+          /* storage full / unavailable */
+        }
+      }, PERSIST_DEBOUNCE_MS);
+      pendingWrites.set(key, { value, timer });
+    } catch {
+      /* storage unavailable */
+    }
+  },
+  removeItem(name) {
+    try {
+      const key = scopeKey(name);
+      const prev = pendingWrites.get(key);
+      if (prev?.timer) clearTimeout(prev.timer);
+      pendingWrites.delete(key);
+      localStorage.removeItem(key);
+    } catch {
+      /* ignore */
+    }
+  },
+};
+
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", flushPendingPersist);
+  window.addEventListener("beforeunload", flushPendingPersist);
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") flushPendingPersist();
+    });
+  }
+}

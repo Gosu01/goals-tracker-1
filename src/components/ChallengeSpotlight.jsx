@@ -67,9 +67,40 @@ export default function ChallengeSpotlight({ onOpen, refreshKey = 0 }) {
       setData(null);
       return undefined;
     }
-    load();
-    const timer = setInterval(load, 30000);
-    return () => clearInterval(timer);
+    let cancelled = false;
+    let idleId = null;
+    let idleTimer = null;
+
+    const run = () => {
+      if (cancelled || document.hidden) return;
+      load();
+    };
+
+    // Defer the first fetch until the browser is idle so the login paint and
+    // first clicks are not competing with a background request.
+    if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
+      idleId = window.requestIdleCallback(run, { timeout: 1500 });
+    } else {
+      idleTimer = setTimeout(run, 500);
+    }
+
+    // Poll only while the tab is visible; a hidden tab fires nothing.
+    const timer = setInterval(() => {
+      if (!document.hidden) load();
+    }, 30000);
+
+    const onVisibility = () => {
+      if (!document.hidden) load();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      cancelled = true;
+      if (idleId != null && typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idleId);
+      if (idleTimer) clearTimeout(idleTimer);
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [signedIn, load, refreshKey]);
 
   const active = data?.active || null;
