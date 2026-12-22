@@ -13,7 +13,6 @@ export const userData = {
 
 const TURQUOISE = "#6DF5E3";
 const BLUE = "#4D8DFF";
-const PURPLE = "#B44CFF";
 const GREEN = "#63E94F";
 const PINK = "#FF4D8D";
 const ORANGE = "#FF6B35";
@@ -100,18 +99,6 @@ export const categories = [
       { label: "New clients/opportunities won", current: 1, target: 3, unit: "" },
       { label: "Business revenue", current: 90, target: 500, unit: "$" },
     ],
-  },
-  {
-    id: "faith",
-    name: "Faith & Religion",
-    color: PURPLE,
-    actions: [
-      { label: "Days with all prayers on time", weight: 40, current: 0, target: 28, unit: "" },
-      { label: "Quran/scripture pages", weight: 30, current: 0, target: 60, unit: " pages" },
-      { label: "Charity given", weight: 20, current: 0, target: 4, unit: " times" },
-      { label: "Voluntary fasts", weight: 10, current: 0, target: 3, unit: "" },
-    ],
-    results: [],
   },
   {
     id: "health",
