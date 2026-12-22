@@ -18,6 +18,14 @@ const clampDays = (value) => {
   return Math.max(1, Math.min(90, n));
 };
 
+const todayKey = () => new Date().toISOString().slice(0, 10);
+const addDaysKey = (key, n) => {
+  const d = new Date(`${key}T00:00:00.000Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+const START_MAX_OFFSET = 30;
+
 const fmtDate = (key) => {
   if (!key) return "";
   const d = new Date(`${key}T00:00:00.000Z`);
@@ -401,13 +409,35 @@ function PenaltyList({ tiers, you, partner, lagGap = 25, onAction, busy = false 
   );
 }
 
-function HistoryList({ history }) {
+function HistoryList({ history, onClear, busy }) {
+  const [confirm, setConfirm] = useState(false);
   if (!Array.isArray(history) || history.length === 0) return null;
+  const clear = () => {
+    if (!confirm) {
+      setConfirm(true);
+      return;
+    }
+    setConfirm(false);
+    onClear?.();
+  };
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="text-sm font-bold" style={{ color: "var(--color-heading)" }}>
-        Past challenges
-      </h3>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-bold" style={{ color: "var(--color-heading)" }}>
+          Past challenges
+        </h3>
+        {onClear && (
+          <button
+            type="button"
+            onClick={clear}
+            disabled={busy}
+            className="nav-btn nav-btn-deck shrink-0"
+            style={{ ...ghostBtn, opacity: busy ? 0.6 : 1 }}
+          >
+            {confirm ? "Tap again to clear" : "Clear history"}
+          </button>
+        )}
+      </div>
       <ul className="flex flex-col gap-1.5">
         {history.map((h) => {
           const tone = h.result === "won" ? "accent" : h.result === "lost" ? "warn" : "neutral";
@@ -452,12 +482,17 @@ export default function Challenge({ onClose }) {
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState("");
   const [daysInput, setDaysInput] = useState("30");
+  const [startInput, setStartInput] = useState(() => addDaysKey(todayKey(), 1));
   const [partner, setPartner] = useState(null);
   const [members, setMembers] = useState({ loading: false, list: [], error: null });
   const [confirmLeave, setConfirmLeave] = useState(false);
   const seenRef = useRef({ id: null, rev: null, initialized: false });
 
   const days = clampDays(daysInput);
+  const today = todayKey();
+  const minStart = today;
+  const maxStart = addDaysKey(today, START_MAX_OFFSET);
+  const startDate = startInput >= minStart && startInput <= maxStart ? startInput : addDaysKey(today, 1);
 
   // When the partner changes the shared task structure the server bumps
   // setupRev on both sides. Pull the fresh dashboard into the live store once
@@ -569,10 +604,10 @@ export default function Challenge({ onClose }) {
     if (busy) return;
     let body = null;
     if (partner) {
-      body = { partnerId: partner.id, days };
+      body = { partnerId: partner.id, days, startDate };
     } else {
       const q = query.trim();
-      if (q) body = q.includes("@") ? { email: q, days } : { name: q, days };
+      if (q) body = q.includes("@") ? { email: q, days, startDate } : { name: q, days, startDate };
     }
     if (!body) {
       setActionError("Pick a member or enter an email or name");
@@ -580,7 +615,7 @@ export default function Challenge({ onClose }) {
     }
     const data = await act(
       () => api.inviteChallenge(body),
-      `Invite sent for ${days} day${days === 1 ? "" : "s"}. Waiting for them to accept.`
+      `Invite sent for ${days} day${days === 1 ? "" : "s"}, starting ${fmtDate(startDate)}. Waiting for them to accept.`
     );
     if (data) {
       setQuery("");
@@ -604,6 +639,7 @@ export default function Challenge({ onClose }) {
   };
 
   const cancelInvite = () => act(() => api.cancelChallengeInvite(), "Invite cancelled.");
+  const clearHistory = () => act(() => api.clearChallengeHistory(), "History cleared.");
 
   const leave = async () => {
     if (!confirmLeave) {
@@ -868,6 +904,12 @@ export default function Challenge({ onClose }) {
                                   }}
                                 >
                                   {u.name}
+                                  {u.hint && (
+                                    <span className="text-[11px]" style={{ color: "var(--color-text-tertiary)" }}>
+                                      {" "}
+                                      · {u.hint}
+                                    </span>
+                                  )}
                                 </button>
                               </li>
                             ))}
@@ -879,6 +921,36 @@ export default function Challenge({ onClose }) {
                       </p>
                     </>
                   )}
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <label
+                    className="text-xs font-semibold"
+                    style={{ color: "var(--color-text-secondary)" }}
+                    htmlFor="challenge-start"
+                  >
+                    Start date
+                  </label>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <input
+                      id="challenge-start"
+                      type="date"
+                      min={minStart}
+                      max={maxStart}
+                      value={startDate}
+                      onChange={(e) => setStartInput(e.target.value || addDaysKey(today, 1))}
+                      className="rounded-lg px-3 py-1.5 text-xs outline-none tabular-nums"
+                      style={{
+                        background: "var(--color-sunken)",
+                        border: "1px solid var(--color-border-subtle)",
+                        color: "var(--color-text-primary)",
+                        colorScheme: "dark",
+                      }}
+                    />
+                    <span className="text-[11px]" style={{ color: "var(--color-text-tertiary)" }}>
+                      Today to {START_MAX_OFFSET} days ahead
+                    </span>
+                  </div>
                 </div>
 
                 <div className="flex flex-col gap-2">
@@ -944,9 +1016,13 @@ export default function Challenge({ onClose }) {
                   {partner ? `Invite ${partner.name} - ${days} day${days === 1 ? "" : "s"}` : "Invite"}
                 </button>
                 <p className="text-[11px]" style={{ color: "var(--color-text-tertiary)" }}>
-                  Starts tomorrow (day 1 is the day after you send the invite). When they accept they get your exact same
-                  tasks, starting at 0%. Each category gets a penalty slot that fills when one of your tasks lags behind
-                  your partner.
+                  {startDate === today
+                    ? "Starts today (day 1 is today)."
+                    : startDate === addDaysKey(today, 1)
+                      ? "Starts tomorrow (day 1 is the day after you send the invite)."
+                      : `Starts ${fmtDate(startDate)} (day 1 is that day).`}{" "}
+                  When they accept they get your exact same tasks, starting at 0%. Each category gets a penalty slot that
+                  fills when one of your tasks lags behind your partner.
                 </p>
               </form>
             )}
@@ -1038,7 +1114,7 @@ export default function Challenge({ onClose }) {
                 <p className="text-[11px]" style={{ color: "var(--color-text-tertiary)" }}>
                   Only percentages, streaks and penalty points are compared - never task lists.
                 </p>
-                <HistoryList history={data?.history} />
+                <HistoryList history={data?.history} onClear={clearHistory} busy={busy} />
               </>
             )}
           </>

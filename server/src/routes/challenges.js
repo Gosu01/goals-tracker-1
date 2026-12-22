@@ -59,6 +59,28 @@ const userSelect = {
   },
 };
 
+const maskEmail = (email) => {
+  const [local, domain] = String(email || "").trim().toLowerCase().split("@");
+  if (!local || !domain) return "";
+  return `${local.slice(0, 2)}***@${domain}`;
+};
+
+const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Optional invite start date: today .. today+30, defaults to tomorrow. */
+function cleanStartDate(value, today) {
+  const raw = cleanText(value, 10);
+  if (!raw) return addDays(today, 1);
+  const d = parseKey(raw);
+  assert(
+    DATE_KEY_RE.test(raw) && !Number.isNaN(d.getTime()) && utcKey(d) === raw,
+    400,
+    "Invalid start date"
+  );
+  assert(raw >= today && raw <= addDays(today, 30), 400, "Start date must be between today and 30 days from now");
+  return raw;
+}
+
 function publicInvite(inv, direction) {
   const days = cleanDays(inv.days);
   const startDate = inv.startDate || addDays(todayUtcKey(), 1);
@@ -470,7 +492,8 @@ router.get("/", async (req, res, next) => {
 
 /**
  * Members you can invite, for the partner picker. Display names and ids only —
- * emails never leave the server, and the signed-in member is excluded.
+ * emails never leave the server (duplicate names get a masked email hint) —
+ * and the signed-in member is excluded.
  */
 router.get("/users", async (req, res, next) => {
   try {
@@ -480,7 +503,7 @@ router.get("/users", async (req, res, next) => {
       orderBy: { createdAt: "asc" },
       take: 500,
     });
-    const entries = users
+    const filtered = users
       .filter((u) => u.id !== req.user.id)
       .filter((u) => {
         if (!q) return true;
@@ -488,8 +511,20 @@ router.get("/users", async (req, res, next) => {
         const raw = String(u.name || "").toLowerCase();
         const local = String(u.email || "").split("@")[0].toLowerCase();
         return shown.includes(q) || raw.includes(q) || local.includes(q);
+      });
+    // Members who share a display name get a masked email hint so the picker
+    // can tell them apart without exposing full addresses.
+    const nameCounts = new Map();
+    for (const u of users) {
+      const key = displayName(u.name, u.email).toLowerCase();
+      nameCounts.set(key, (nameCounts.get(key) || 0) + 1);
+    }
+    const entries = filtered
+      .map((u) => {
+        const shown = displayName(u.name, u.email);
+        const dup = (nameCounts.get(shown.toLowerCase()) || 0) > 1;
+        return { id: u.id, name: shown, ...(dup ? { hint: maskEmail(u.email) } : {}) };
       })
-      .map((u) => ({ id: u.id, name: displayName(u.name, u.email) }))
       .sort((a, b) => a.name.localeCompare(b.name))
       .slice(0, 20);
     return res.json({ users: entries });
@@ -518,7 +553,12 @@ router.post("/invite", async (req, res, next) => {
       assert(isEmail(email), 400, "Invalid email address");
       target = await prisma.user.findUnique({ where: { email } });
     } else {
-      target = await prisma.user.findFirst({ where: { name: { equals: name, mode: "insensitive" } } });
+      const matches = await prisma.user.findMany({
+        where: { name: { equals: name, mode: "insensitive" } },
+        take: 2,
+      });
+      assert(matches.length <= 1, 409, `More than one member is named ${name} — pick them from the list or invite by email`);
+      target = matches[0] || null;
     }
     if (!target) {
       throw createHttpError(404, email ? "No Paceline account with that email" : "No Paceline account with that name");
@@ -538,7 +578,8 @@ router.post("/invite", async (req, res, next) => {
       `${targetName} already has a pending invite from someone else`
     );
 
-    const startDate = addDays(todayUtcKey(), 1);
+    const today = todayUtcKey();
+    const startDate = cleanStartDate(req.body?.startDate, today);
     const createdAt = new Date().toISOString();
     const id = randomUUID();
 
@@ -744,6 +785,24 @@ router.post("/leave", async (req, res, next) => {
       await finishChallenge(me, partner, act, h, { endedEarly: h.status !== "finished", today });
     }
 
+    return res.json(await loadStatus(me.id));
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Clear this member's past-challenge history (or one entry with ?id=). */
+router.delete("/history", async (req, res, next) => {
+  try {
+    const id = cleanText(req.query?.id, 100);
+    const me = await prisma.user.findUnique({ where: { id: req.user.id } });
+    if (!me) throw createHttpError(404, "User not found");
+    const ch = normalizeChallenge(me.settings);
+    const history = id ? ch.history.filter((h) => h && h.id !== id) : [];
+    await prisma.user.update({
+      where: { id: me.id },
+      data: { settings: withChallenge(me.settings, { ...ch, history }) },
+    });
     return res.json(await loadStatus(me.id));
   } catch (err) {
     next(err);

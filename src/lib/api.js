@@ -240,6 +240,7 @@ export const api = {
   respondChallenge: (accept) => request("POST", "/challenges/respond", { accept: !!accept }),
   cancelChallengeInvite: () => request("POST", "/challenges/cancel"),
   leaveChallenge: () => request("POST", "/challenges/leave"),
+  clearChallengeHistory: () => request("DELETE", "/challenges/history"),
   createPenalty: (body) => request("POST", "/challenges/penalties", body),
   updatePenalty: (id, body) => request("PATCH", `/challenges/penalties/${id}`, body),
   deletePenalty: (id) => request("DELETE", `/challenges/penalties/${id}`),
